@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\LearningNeedsAnalysis;
 use App\Models\LnaModelTrainingRun;
 use App\Models\TrainingApplication;
+use App\Services\CompetencyScale;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\File;
@@ -34,6 +35,11 @@ class TrainLnaModel extends Command
         'employment_status',
         'competency_category',
         'year',
+        'supervisor_assessment',
+        'competency_level',
+        'competency_percentage_min',
+        'competency_percentage_max',
+        'training_need_level',
         'training_needed',
     ];
 
@@ -48,7 +54,7 @@ class TrainLnaModel extends Command
         $entries = $this->eligibleEntries();
         $rows = $this->trainingRows($entries);
         $counts = $this->rowCounts($rows);
-        $signature = $this->dataSignature($rows);
+        $signature = hash('sha256', CompetencyScale::definition()['version'].$this->dataSignature($rows));
         $trigger = $this->option('force') ? 'manual-force' : 'scheduled';
 
         if (! $this->option('force') && LnaModelTrainingRun::query()
@@ -61,6 +67,11 @@ class TrainLnaModel extends Command
         }
 
         $minimumIssue = $this->minimumDataIssue($rows, $counts);
+        $trainingYears = array_slice($counts['years'], 0, -1);
+        $coveredBands = array_unique(array_column(array_filter($rows, fn (array $row): bool => in_array((int) $row['year'], $trainingYears, true)), 'training_need_level'));
+        if ($minimumIssue === null && count($coveredBands) < 4) {
+            $minimumIssue = 'Training is waiting for examples of all four competency bands in years before the validation year.';
+        }
 
         if ($minimumIssue !== null) {
             $this->recordSkipped($trigger, $counts, $signature, $minimumIssue);
@@ -240,6 +251,7 @@ class TrainLnaModel extends Command
                     $catalog[strtolower(trim((string) $skill))] ?? [],
                 );
                 $requiredLevel = (float) ($metadata['required_level'] ?? 3);
+                $band = CompetencyScale::classify($supervisorScore);
                 $rows[] = [
                     'competency_name' => (string) $skill,
                     'recommended_training' => (string) ($metadata['training_title'] ?? 'Functional Competency Enhancement Training'),
@@ -254,9 +266,12 @@ class TrainLnaModel extends Command
                     'employment_status' => (string) $employmentStatus,
                     'competency_category' => (string) ($metadata['competency_category'] ?? 'Core Functional Capability'),
                     'year' => $year,
-                    // Supervisor ratings are the initial human-reviewed label:
-                    // 1-2 means training needed, 3-4 means no immediate need.
-                    'training_needed' => $supervisorScore <= 2 ? 1 : 0,
+                    'supervisor_assessment' => $supervisorScore,
+                    'competency_level' => $band['competency_level'],
+                    'competency_percentage_min' => $band['percentage_min'],
+                    'competency_percentage_max' => $band['percentage_max'],
+                    'training_need_level' => $band['training_need_level'],
+                    'training_needed' => $band['requires_training'] ? 1 : 0,
                 ];
             }
         }
@@ -335,6 +350,11 @@ class TrainLnaModel extends Command
         $minimumRows = (int) config('services.lna.auto_training.min_validation_rows', 30);
         $minimumRocAuc = (float) config('services.lna.auto_training.min_validation_roc_auc', 0.70);
 
+        if (($artifact['target_definition']['version'] ?? null) !== CompetencyScale::definition()['version']
+            || count(array_intersect(['high', 'moderate', 'low', 'minimal'], $artifact['competency_classification']['classes'] ?? [])) !== 4) {
+            throw new \RuntimeException('The generated artifact must implement all four competency training-need bands.');
+        }
+
         if (! isset($artifact['feature_schema'], $artifact['model_version'])) {
             throw new \RuntimeException('The generated artifact is missing its model schema or version.');
         }
@@ -345,7 +365,7 @@ class TrainLnaModel extends Command
         }
 
         $featureNames = $artifact['feature_schema']['feature_names'] ?? [];
-        if (array_intersect(['supervisor_assessment', 'skill_gap'], $featureNames) !== []) {
+        if (array_intersect(['supervisor_assessment', 'skill_gap', 'training_needed', 'training_need_level', 'competency_level', 'competency_percentage_min', 'competency_percentage_max'], $featureNames) !== []) {
             throw new \RuntimeException('The model contains supervisor-derived target leakage features.');
         }
 
@@ -472,13 +492,7 @@ class TrainLnaModel extends Command
 
     private function rating(mixed $value): ?float
     {
-        if ($value === null || $value === 'N/A' || $value === '') {
-            return null;
-        }
-
-        $rating = $this->numeric($value);
-
-        return $rating !== null && $rating >= 1 && $rating <= 4 ? $rating : null;
+        return CompetencyScale::rating($value);
     }
 
     private function numeric(mixed $value): ?float

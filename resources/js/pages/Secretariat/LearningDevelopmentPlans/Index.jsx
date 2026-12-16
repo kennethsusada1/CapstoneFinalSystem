@@ -1,6 +1,6 @@
 import { useForm, usePage } from '@inertiajs/react';
 import AppLayout from '@/layouts/AppLayout';
-import { EmptyState, PageHero, Panel, SecretariatStyles, StatCard, StatusPill } from '../Shared';
+import { EmptyState, PageHero, Panel, StatCard, StatusPill } from '../Shared';
 
 export default function Index({ plans, processedApplications, currentYear }) {
     const { props } = usePage();
@@ -35,13 +35,13 @@ export default function Index({ plans, processedApplications, currentYear }) {
     return (
         <AppLayout title="Learning & Development Plans" description="Secretariat / L&D Planning">
             <div className="sec-page">
-                <PageHero kicker="APPLICATION-BASED LEARNING PLAN" title="Translate a processed request into HRDC's decision basis." description="Select a processed employee application, document the objectives and implementation requirements, then submit the proposed training program to HRDC." href="/secretariat/applications" action="Back to applications" icon="bi-inbox" />
-                {props?.flash?.success && <div className="sec-success"><i className="bi bi-check-circle-fill" />{props.flash.success}</div>}
+                <PageHero kicker="APPLICATION-BASED LEARNING PLAN" title="Learning and development plans" description="Select a processed employee application, document the objectives and implementation requirements, then submit the proposed training program to HRDC." href="/secretariat/applications" action="Back to applications" />
+                {props?.flash?.success && <div className="sec-success">{props.flash.success}</div>}
                 <section className="sec-stats">
-                    <StatCard label="Plans Created" value={(plans ?? []).length} icon="bi-journals" />
-                    <StatCard label="Ready for Planning" value={(processedApplications ?? []).length} icon="bi-clipboard-check" color="#facc15" />
-                    <StatCard label="Submitted to HRDC" value={(plans ?? []).filter((item) => item.status === 'submitted').length} icon="bi-send-check" color="#34d399" />
-                    <StatCard label="Draft" value={(plans ?? []).filter((item) => item.status === 'draft').length} icon="bi-pencil-square" color="#94a3b8" />
+                    <StatCard label="Plans Created" value={(plans ?? []).length} />
+                    <StatCard label="Ready for Planning" value={(processedApplications ?? []).length} color="#facc15" />
+                    <StatCard label="Submitted to HRDC" value={(plans ?? []).filter((item) => item.status === 'submitted').length} color="#34d399" />
+                    <StatCard label="Draft" value={(plans ?? []).filter((item) => item.status === 'draft').length} color="#94a3b8" />
                 </section>
                 <section className="sec-grid-2">
                     <Panel title="Prepare L&D Plan" subtitle="One processed application per plan">
@@ -60,24 +60,23 @@ export default function Index({ plans, processedApplications, currentYear }) {
                             <div className="sec-field full"><label>Learning objectives</label><textarea rows="5" value={form.data.objectives} onChange={(event) => form.setData('objectives', event.target.value)} placeholder="Describe the competency outcomes and workplace impact." />{form.errors.objectives && <span className="sec-error">{form.errors.objectives}</span>}</div>
                             <div className="sec-field full"><label>Proposed training program</label><textarea rows="3" value={form.data.priority_programs} onChange={(event) => form.setData('priority_programs', event.target.value)} placeholder="Automatically based on the employee's endorsed application." />{form.errors.priority_programs && <span className="sec-error">{form.errors.priority_programs}</span>}</div>
                             <div className="sec-field full"><label>Budget and implementation notes</label><textarea rows="4" value={form.data.budget_notes} onChange={(event) => form.setData('budget_notes', event.target.value)} placeholder="Budget estimate, schedule, provider, and implementation conditions." /></div>
-                            <div className="sec-field full"><button className="sec-button" disabled={form.processing || !form.data.training_application_id}><i className="bi bi-send" />{form.processing ? 'Saving...' : form.data.status === 'submitted' ? 'Submit Plan to HRDC' : 'Save Draft'}</button></div>
+                            <div className="sec-field full"><button className="sec-button" disabled={form.processing || !form.data.training_application_id}>{form.processing ? 'Saving...' : form.data.status === 'submitted' ? 'Submit Plan to HRDC' : 'Save Draft'}</button></div>
                         </form>
                     </Panel>
                     <Panel title="Requests Ready for Planning" subtitle="Processed applications without an L&D Plan">
                         <div className="sec-list">
-                            {(processedApplications ?? []).length === 0 && <EmptyState icon="bi-check2-circle" title="No requests waiting" text="Process an employee application before preparing its L&D Plan." />}
+                            {(processedApplications ?? []).length === 0 && <EmptyState title="No requests waiting" text="Process an employee application before preparing its L&D Plan." />}
                             {(processedApplications ?? []).map((application) => <button type="button" className="sec-item" key={application.id} onClick={() => selectApplication(String(application.id))} style={{ textAlign: 'left', cursor: 'pointer' }}><div className="sec-row"><div><div className="sec-title">{application.employee_name}</div><div className="sec-muted">{application.employee_id} · {application.office || 'Office unassigned'}</div></div><StatusPill tone="success">processed</StatusPill></div><div className="sec-title" style={{ marginTop: '.55rem' }}>{application.training_title}</div><div className="sec-muted" style={{ marginTop: '.25rem' }}>{application.lna_focus_area || 'Linked reviewed LNA'}</div></button>)}
                         </div>
                     </Panel>
                 </section>
                 <Panel title="Plan Records" subtitle="Traceable Secretariat submissions to HRDC">
                     <div className="sec-list">
-                        {(plans ?? []).length === 0 && <EmptyState icon="bi-journal-plus" title="No L&D Plan yet" text="A processed employee application is required for the first plan." />}
+                        {(plans ?? []).length === 0 && <EmptyState title="No L&D Plan yet" text="A processed employee application is required for the first plan." />}
                         {(plans ?? []).map((plan) => <div className="sec-item" key={plan.id}><div className="sec-row"><div><div className="sec-title">{plan.title}</div><div className="sec-muted">{plan.employee_name || 'Organization plan'} · {plan.training_title || `Planning year ${plan.planning_year}`}</div></div><StatusPill tone={plan.status === 'submitted' ? 'success' : 'warning'}>{plan.status}</StatusPill></div><p className="sec-copy">{plan.objectives}</p><div className="sec-muted">{plan.submitted_at || 'Draft not yet submitted'}</div></div>)}
                     </div>
                 </Panel>
             </div>
-            <SecretariatStyles />
         </AppLayout>
     );
 }

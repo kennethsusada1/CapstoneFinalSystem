@@ -4,7 +4,7 @@ import AppLayout from '@/layouts/AppLayout';
 const cardStyle = {
     background: 'var(--admin-card)',
     border: '1px solid var(--admin-border-strong)',
-    borderRadius: 18,
+    borderRadius: 'var(--admin-radius)',
     padding: '1rem 1.1rem',
     boxShadow: 'var(--admin-shadow)',
 };
@@ -17,7 +17,7 @@ const textareaStyle = {
     background: 'var(--admin-bg-secondary)',
     color: 'var(--admin-text-primary)',
     border: '1px solid var(--admin-border-strong)',
-    borderRadius: 12,
+    borderRadius: 'var(--admin-radius)',
     resize: 'vertical',
 };
 
@@ -42,7 +42,7 @@ export default function Index({ employees, filters }) {
                     <form onSubmit={submit} style={{ display: 'grid', gap: '0.75rem' }}>
                         <textarea value={form.data.csv} onChange={(e) => form.setData('csv', e.target.value)} style={textareaStyle} />
                         <div>
-                            <button type="submit" style={{ border: 'none', background: 'var(--admin-accent)', color: '#fff', borderRadius: 12, padding: '0.75rem 1rem', cursor: 'pointer', fontWeight: 700 }}>
+                            <button type="submit" style={{ border: 'none', background: 'var(--admin-accent)', color: '#fff', borderRadius: 'var(--admin-radius)', padding: '0.75rem 1rem', cursor: 'pointer', fontWeight: 700 }}>
                                 Import Records
                             </button>
                         </div>

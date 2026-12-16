@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
 import AppLayout from '@/layouts/AppLayout';
-import { EmptyState, PageHero, Panel, SecretariatStyles, StatCard, StatusPill } from '../Shared';
+import { EmptyState, PageHero, Panel, StatCard, StatusPill } from '../Shared';
 
 const reviewTone = (status) => status === 'approved' || status === 'partially-approved' ? 'success' : status === 'disapproved' ? 'danger' : 'warning';
 
@@ -10,15 +10,15 @@ export default function LdPlans({ plans, summary, planningYear, availableYears }
     return (
         <AppLayout title="L&D Plan Reports" description="Secretariat / Annual Plan Reporting">
             <div className="sec-page">
-                <PageHero kicker="ANNUAL PLAN REPORTING" title={`Learning and Development Plans for ${planningYear}.`} description="Review plan objectives, priority programs, budget notes, submission status, and HRDC decisions by planning year." href={exportHref} action="Download PDF report" icon="bi-file-earmark-pdf" />
+                <PageHero kicker="ANNUAL PLAN REPORTING" title={`Learning and Development Plans for ${planningYear}.`} description="Review plan objectives, priority programs, budget notes, submission status, and HRDC decisions by planning year." href={exportHref} action="Download PDF report" />
                 <section className="sec-stats">
-                    <StatCard label="Plans in Year" value={summary?.plans ?? 0} icon="bi-journal-text" />
-                    <StatCard label="Submitted to HRDC" value={summary?.submitted ?? 0} icon="bi-send-check" color="#38bdf8" />
-                    <StatCard label="HRDC Approved" value={summary?.approved ?? 0} icon="bi-check-circle" color="#34d399" />
-                    <StatCard label="Drafts" value={summary?.drafts ?? 0} icon="bi-pencil-square" color="#facc15" />
+                    <StatCard label="Plans in Year" value={summary?.plans ?? 0} />
+                    <StatCard label="Submitted to HRDC" value={summary?.submitted ?? 0} color="#38bdf8" />
+                    <StatCard label="HRDC Approved" value={summary?.approved ?? 0} color="#34d399" />
+                    <StatCard label="Drafts" value={summary?.drafts ?? 0} color="#facc15" />
                 </section>
                 <Panel title="Plan Report" subtitle="Filter by the planning year recorded on each L&D Plan" action={<div className="sec-row"><label className="sec-muted" htmlFor="planning-year">Planning year</label><select id="planning-year" className="sec-pill" value={planningYear} onChange={(event) => router.get('/secretariat/reports/ld-plans', { planning_year: event.target.value }, { preserveState: true, preserveScroll: true })}>{(availableYears ?? []).map((year) => <option key={year} value={year}>{year}</option>)}</select></div>}>
-                    {(plans ?? []).length === 0 ? <EmptyState icon="bi-journal-x" title="No plans for this year" text="Plans will appear after the Secretariat prepares them for this planning year." /> : (
+                    {(plans ?? []).length === 0 ? <EmptyState title="No plans for this year" text="Plans will appear after the Secretariat prepares them for this planning year." /> : (
                         <div className="sec-list">
                             {(plans ?? []).map((plan) => <details className="sec-item" key={plan.id}>
                                 <summary style={{ cursor: 'pointer', listStyle: 'none' }}>
@@ -38,9 +38,8 @@ export default function LdPlans({ plans, summary, planningYear, availableYears }
                         </div>
                     )}
                 </Panel>
-                <div className="sec-row" style={{ justifyContent: 'flex-end' }}><a className="sec-button" href={exportHref}><i className="bi bi-download" />Download filtered PDF</a><a className="sec-button" href="/secretariat/reports" style={{ background: 'transparent', border: '1px solid var(--admin-border)' }}>Terminal activity reports</a></div>
+                <div className="sec-row" style={{ justifyContent: 'flex-end' }}><a className="sec-button" href={exportHref}>Download filtered PDF</a><a className="sec-button" href="/secretariat/reports" style={{ background: 'transparent', border: '1px solid var(--admin-border)' }}>Terminal activity reports</a></div>
             </div>
-            <SecretariatStyles />
         </AppLayout>
     );
 }

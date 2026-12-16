@@ -1,5 +1,4 @@
 import { Head, Link } from '@inertiajs/react';
-import AppLogoIcon from '@/components/app-logo-icon';
 
 type Props = {
     employeeName: string | null;
@@ -33,7 +32,7 @@ export default function Intake({
                         {/* Logo */}
                         <div style={styles.logoWrap}>
                             <div style={styles.logoBox}>
-                                <AppLogoIcon style={{ width: 28, height: 28, fill: 'var(--admin-accent)' }} />
+                                <img src="/images/ld-logo.png" alt="" width="48" height="48" />
                             </div>
                             <span style={styles.systemLabel}>Learning &amp; Development System</span>
                         </div>
@@ -61,21 +60,19 @@ export default function Intake({
                         {found && (
                             <div style={styles.infoCard}>
                                 {employeeOffice && (
-                                    <InfoRow icon="bi-building" label="Office" value={employeeOffice} />
+                                    <InfoRow label="Office" value={employeeOffice} />
                                 )}
                                 {periodName && (
-                                    <InfoRow icon="bi-calendar3" label="Performance Period" value={periodName} />
+                                    <InfoRow label="Performance Period" value={periodName} />
                                 )}
                                 {officialRating && (
                                     <InfoRow
-                                        icon="bi-bar-chart-fill"
                                         label="IPCR Rating"
                                         value={officialRating}
                                         valueColor={ratingColor(officialRating)}
                                     />
                                 )}
                                 <InfoRow
-                                    icon="bi-mortarboard-fill"
                                     label="Program"
                                     value="Individual Development Plan (IDP) Training"
                                 />
@@ -95,7 +92,7 @@ export default function Intake({
                         {/* CTA */}
                         <div style={styles.ctaWrap}>
                             <Link href="/login" style={styles.ctaButton}>
-                                <i className="bi bi-box-arrow-in-right" style={{ marginRight: 8 }} />
+
                                 Log in to L&amp;D System
                             </Link>
                             <p style={styles.ctaNote}>
@@ -123,7 +120,7 @@ export default function Intake({
             <style>{`
                 @media (max-width: 520px) {
                     .intake-page { justify-content: flex-start !important; padding: 12px 8px !important; }
-                    .intake-card { border-radius: 14px !important; }
+                    .intake-card { border-radius: var(--admin-radius) !important; }
                     .intake-body { gap: 18px !important; padding: 28px 18px 24px !important; }
                     .intake-body h1 { font-size: 22px !important; }
                     .intake-footer { padding: 14px 18px !important; }
@@ -136,19 +133,17 @@ export default function Intake({
 // ─── Sub-components ────────────────────────────────────────────────────────
 
 function InfoRow({
-    icon,
     label,
     value,
     valueColor,
 }: {
-    icon: string;
     label: string;
     value: string;
     valueColor?: string;
 }) {
     return (
         <div style={styles.infoRow}>
-            <i className={`bi ${icon}`} style={styles.infoIcon} />
+
             <div>
                 <div style={styles.infoLabel}>{label}</div>
                 <div style={{ ...styles.infoValue, ...(valueColor ? { color: valueColor } : {}) }}>
@@ -195,7 +190,7 @@ const styles: Record<string, React.CSSProperties> = {
         alignItems: 'center',
         justifyContent: 'center',
         padding: '24px 16px',
-        background: 'radial-gradient(circle at top left, rgba(59,130,246,0.12), transparent 26%), linear-gradient(180deg, var(--admin-bg-primary) 0%, var(--admin-bg-secondary) 100%)',
+        background: 'var(--admin-bg-primary)',
     },
     card: {
         width: '100%',
@@ -208,7 +203,7 @@ const styles: Record<string, React.CSSProperties> = {
     },
     accentBar: {
         height: 4,
-        background: 'linear-gradient(90deg, var(--admin-accent), rgba(59,130,246,0.4))',
+        background: 'var(--admin-accent)',
     },
     body: {
         padding: '40px 40px 32px',
@@ -227,7 +222,7 @@ const styles: Record<string, React.CSSProperties> = {
     logoBox: {
         width: 56,
         height: 56,
-        borderRadius: 14,
+        borderRadius: 'var(--admin-radius)',
         background: 'rgba(59,130,246,0.12)',
         display: 'flex',
         alignItems: 'center',
@@ -245,7 +240,7 @@ const styles: Record<string, React.CSSProperties> = {
         alignItems: 'center',
         gap: 7,
         padding: '5px 14px',
-        borderRadius: 999,
+        borderRadius: 'var(--admin-radius)',
         background: 'rgba(245,158,11,0.12)',
         border: '1px solid rgba(245,158,11,0.25)',
         fontSize: 12,

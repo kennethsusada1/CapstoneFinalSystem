@@ -1,7 +1,7 @@
 import { useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import AppLayout from '@/layouts/AppLayout';
-import { EmptyState, PageHero, Panel, SecretariatStyles, StatCard, StatusPill } from '../Shared';
+import { EmptyState, PageHero, Panel, StatCard, StatusPill } from '../Shared';
 
 function ActivityUpdateForm({ item, onSaved }) {
     const form = useForm({
@@ -36,16 +36,16 @@ export default function Index({ activities, programs }) {
     return (
         <AppLayout title="Training Monitor" description="Secretariat / Approved Activities">
             <div className="sec-page">
-                <PageHero kicker="ACTIVITY CONTROL BOARD" title="Monitor approved training from start to finish." description="Maintain schedules, attendance, and progress for activities HRDC approved through the L&D Plan workflow." href="/secretariat/applications" action="Return to application inbox" icon="bi-inbox" />
-                {props?.flash?.success && <div className="sec-success"><i className="bi bi-check-circle-fill" />{props.flash.success}</div>}
+                <PageHero kicker="ACTIVITY CONTROL BOARD" title="Training monitor" description="Maintain schedules, attendance, and progress for activities HRDC approved through the L&D Plan workflow." href="/secretariat/applications" action="Return to application inbox" />
+                {props?.flash?.success && <div className="sec-success">{props.flash.success}</div>}
                 <section className="sec-stats">
-                    <StatCard label="Approved Activities" value={(activities ?? []).length} icon="bi-calendar2-check" />
-                    <StatCard label="Ongoing" value={(activities ?? []).filter((item) => item.status === 'ongoing').length} icon="bi-play-circle" color="#38bdf8" />
-                    <StatCard label="Completed" value={(activities ?? []).filter((item) => item.status === 'completed').length} icon="bi-patch-check" color="#34d399" />
-                    <StatCard label="Average Progress" value={`${averageProgress}%`} icon="bi-speedometer2" color="#facc15" />
+                    <StatCard label="Approved Activities" value={(activities ?? []).length} />
+                    <StatCard label="Ongoing" value={(activities ?? []).filter((item) => item.status === 'ongoing').length} color="#38bdf8" />
+                    <StatCard label="Completed" value={(activities ?? []).filter((item) => item.status === 'completed').length} color="#34d399" />
+                    <StatCard label="Average Progress" value={`${averageProgress}%`} color="#facc15" />
                 </section>
                 <Panel title="Approved Training Activities" subtitle="Schedule, attendance, and progress from real applications" action={<select className="sec-pill" value={filter} onChange={(event) => setFilter(event.target.value)} style={{ outline: 0 }}><option value="all">All activities</option><option value="ongoing">Ongoing</option><option value="completed">Completed</option></select>}>
-                    {visible.length === 0 ? <EmptyState icon="bi-activity" title="No approved activities" text="Approved applications will appear here after HRDC decisions." /> : (
+                    {visible.length === 0 ? <EmptyState title="No approved activities" text="Approved applications will appear here after HRDC decisions." /> : (
                         <div className="sec-list">
                             {visible.map((item) => <article className="sec-item" key={item.id}>
                                 <div className="sec-row">
@@ -65,11 +65,10 @@ export default function Index({ activities, programs }) {
                 <Panel title="Published Program Schedule" subtitle="Live catalog records with open seats">
                     <div className="sec-grid-3">
                         {(programs ?? []).map((program) => <div className="sec-item" key={program.id}><div className="sec-row"><StatusPill tone="info">{program.category}</StatusPill><span className="sec-muted">{program.slots} seats</span></div><div className="sec-title" style={{ marginTop: '.6rem' }}>{program.title}</div><div className="sec-muted" style={{ marginTop: '.25rem' }}>{program.schedule}<br />{program.provider} · {program.mode}</div></div>)}
-                        {(programs ?? []).length === 0 && <EmptyState icon="bi-calendar2-x" title="No published programs" text="Programs published by the Secretariat will appear here." />}
+                        {(programs ?? []).length === 0 && <EmptyState title="No published programs" text="Programs published by the Secretariat will appear here." />}
                     </div>
                 </Panel>
             </div>
-            <SecretariatStyles />
         </AppLayout>
     );
 }

@@ -60,7 +60,7 @@ class DemoWorkflowSeeder extends Seeder
                 'employee_signature' => $employee->name,
                 'competency_gap' => 'Demo assessment: strengthen technical writing, communication, presentation, and negotiation skills.',
                 'proposed_intervention' => 'Technical writing workshop with guided coaching and workplace application.',
-                'priority_level' => 'high',
+                'priority_level' => 'medium',
                 'status' => 'submitted',
                 'submitted_on' => now()->toDateString(),
             ],

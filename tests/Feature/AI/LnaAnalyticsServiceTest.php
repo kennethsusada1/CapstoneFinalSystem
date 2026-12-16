@@ -51,7 +51,7 @@ test('the exported logistic model generates ranked lna recommendations', functio
 
     $analytics = app(LnaAnalyticsService::class)->generate($entry);
 
-    expect($analytics['analytics_model_version'])->toBe('lna-logistic-v1')
+    expect($analytics['analytics_model_version'])->toBe('lna-logistic-competency-v2')
         ->and($analytics['training_needed'])->toBeTrue()
         ->and($analytics['training_need_probability'])->toBeGreaterThan(0.5)
         ->and($analytics['recommendations'])->not->toBeEmpty()

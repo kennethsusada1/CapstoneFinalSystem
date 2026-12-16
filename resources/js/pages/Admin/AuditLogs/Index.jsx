@@ -1,13 +1,13 @@
 import { Head, Link } from '@inertiajs/react';
 import AppLayout from '@/layouts/AppLayout';
-import { AdminStyles, PageHero } from '../Shared';
+import { PageHero } from '../Shared';
 
 const panelStyle = {
     background: 'var(--admin-card)',
-    border: '1px solid var(--admin-border-strong)',
-    borderRadius: 18,
+    border: '1px solid var(--admin-border)',
+    borderRadius: 'var(--admin-radius)',
     padding: '1rem 1.1rem',
-    boxShadow: 'var(--admin-shadow)',
+    boxShadow: 'none',
 };
 
 const cellStyle = {
@@ -23,25 +23,23 @@ export default function Index({ logs }) {
         <AppLayout title="Audit Trail" description="Admin / Audit Trail">
             <Head title="Audit Trail" />
             <div className="sys-page">
-                <AdminStyles />
                 <PageHero
                     kicker="SYSTEM ACTIVITY"
-                    title="Review recorded changes across the L&D workflow."
+                    title="Audit trail"
                     description="Successful updates, submissions, imports, and decisions are listed with the actor, target record, and request details."
                     href="/admin/users"
                     action="Manage users"
-                    icon="bi-journal-text"
                 />
                 <section style={panelStyle}>
-                    <div style={{ overflowX: 'auto' }}>
-                        <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 850 }}>
+                    <div className="sys-table-wrap" style={{ overflowX: 'auto' }}>
+                        <table className="sys-table" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 850 }}>
                             <thead>
                                 <tr style={{ color: 'var(--admin-text-muted)', fontSize: '0.76rem', textTransform: 'uppercase' }}>
-                                    <th style={cellStyle}>Date and time</th>
-                                    <th style={cellStyle}>User</th>
-                                    <th style={cellStyle}>Action</th>
-                                    <th style={cellStyle}>Record</th>
-                                    <th style={cellStyle}>Request</th>
+                                    <th scope="col" style={cellStyle}>Date and time</th>
+                                    <th scope="col" style={cellStyle}>User</th>
+                                    <th scope="col" style={cellStyle}>Action</th>
+                                    <th scope="col" style={cellStyle}>Record</th>
+                                    <th scope="col" style={cellStyle}>Request</th>
                                 </tr>
                             </thead>
                             <tbody>

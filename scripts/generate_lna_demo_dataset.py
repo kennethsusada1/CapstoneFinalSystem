@@ -15,6 +15,8 @@ import csv
 import random
 from pathlib import Path
 
+from competency_rubric import target_columns
+
 
 YEARS = range(2022, 2027)
 EMPLOYEE_COUNT = 168
@@ -75,6 +77,11 @@ CSV_COLUMNS = [
     "employment_status",
     "competency_category",
     "year",
+    "supervisor_assessment",
+    "competency_level",
+    "competency_percentage_min",
+    "competency_percentage_max",
+    "training_need_level",
     "training_needed",
 ]
 
@@ -84,7 +91,7 @@ def clamp(value: float, lower: float, upper: float) -> float:
 
 
 def rounded_rating(value: float) -> int:
-    return int(clamp(value + 0.5, 1, 4))
+    return int(clamp(value + 0.5, 0, 4))
 
 
 def generate_rows(seed: int) -> list[dict[str, int | float | str]]:
@@ -114,7 +121,7 @@ def generate_rows(seed: int) -> list[dict[str, int | float | str]]:
                     + trainings_last_3_years * 0.035
                     + randomizer.gauss(0, 0.62)
                 )
-                supervisor_assessment = int(clamp(assessment + randomizer.choices([-1, 0, 1], weights=[2, 6, 2], k=1)[0], 1, 4))
+                supervisor_assessment = int(clamp(assessment + randomizer.choices([-1, 0, 1], weights=[2, 6, 2], k=1)[0], 0, 4))
 
                 rows.append({
                     "competency_name": competency,
@@ -130,9 +137,8 @@ def generate_rows(seed: int) -> list[dict[str, int | float | str]]:
                     "employment_status": employment_status,
                     "competency_category": category,
                     "year": year,
-                    # As in the application training pipeline, the supervisor's
-                    # assessment supplies the label and is excluded as a feature.
-                    "training_needed": int(supervisor_assessment <= 2),
+                    # Human-reviewed rubric labels are outcomes, never features.
+                    **target_columns(supervisor_assessment),
                 })
 
     return rows

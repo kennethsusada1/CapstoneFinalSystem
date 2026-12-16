@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Supervisor;
 use App\Http\Controllers\Controller;
 use App\Models\LearningNeedsAnalysis;
 use App\Models\User;
+use App\Rules\CompetencyRating;
+use App\Services\CompetencyScale;
 use App\Services\LnaAnalyticsService;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\RedirectResponse;
@@ -78,9 +80,12 @@ class SupervisorLnaController extends Controller
                     'reviewed_by' => $entry->reviewer?->name,
                     'prescriptive_skills_gap' => $entry->prescriptive_skills_gap,
                     'predictive_training_recommendation' => $entry->predictive_training_recommendation,
+                    'competency_assessment' => $entry->competency_assessment ?? CompetencyScale::assess($entry),
                     'training_needed' => $entry->training_needed,
                     'training_need_probability' => $entry->training_need_probability,
                     'analytics_model_version' => $entry->analytics_model_version,
+                    'primary_recommendation' => $entry->status === 'reviewed'
+                        ? app(LnaAnalyticsService::class)->recommendation($entry) : null,
                     'recommendations' => $entry->recommendations->sortBy('rank')->values()->map(fn ($recommendation): array => [
                         'rank' => $recommendation->rank,
                         'competency_name' => $recommendation->competency_name,
@@ -115,7 +120,7 @@ class SupervisorLnaController extends Controller
                 'max:1000',
             ],
             'supervisor_skill_assessments' => ['nullable', 'array'],
-            'supervisor_skill_assessments.*' => ['required', 'string', 'in:N/A,1,2,3,4'],
+            'supervisor_skill_assessments.*' => ['required', new CompetencyRating],
             'supervisor_assessment_methods' => ['nullable', 'array'],
             'supervisor_assessment_methods.*' => [
                 'string',
@@ -141,6 +146,8 @@ class SupervisorLnaController extends Controller
             $learningNeedsAnalysis->fill([
                 'prescriptive_skills_gap' => $analytics['prescriptive_skills_gap'],
                 'predictive_training_recommendation' => $analytics['predictive_training_recommendation'],
+                'competency_assessment' => $analytics['competency_assessment'],
+                'priority_level' => $analytics['competency_assessment']['priority'] ?? $learningNeedsAnalysis->priority_level,
                 'training_needed' => $analytics['training_needed'],
                 'training_need_probability' => $analytics['training_need_probability'],
                 'analytics_model_version' => $analytics['analytics_model_version'],
@@ -151,6 +158,7 @@ class SupervisorLnaController extends Controller
             $learningNeedsAnalysis->fill([
                 'prescriptive_skills_gap' => null,
                 'predictive_training_recommendation' => null,
+                'competency_assessment' => null,
                 'training_needed' => null,
                 'training_need_probability' => null,
                 'analytics_model_version' => null,

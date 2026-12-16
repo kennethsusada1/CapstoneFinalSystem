@@ -1,0 +1,11 @@
+{
+  "version": "lna-competency-v1",
+  "minimum_score": 0,
+  "maximum_score": 4,
+  "bands": [
+    {"minimum": 0, "score_range": "0-1.99", "competency_level": "Not Demonstrated", "percentage_min": 0, "percentage_max": 25, "training_need_level": "high", "priority": "high", "requires_training": true},
+    {"minimum": 2, "score_range": "2-2.99", "competency_level": "Basic", "percentage_min": 26, "percentage_max": 50, "training_need_level": "moderate", "priority": "medium", "requires_training": true},
+    {"minimum": 3, "score_range": "3-3.99", "competency_level": "Intermediate", "percentage_min": 51, "percentage_max": 75, "training_need_level": "low", "priority": "low", "requires_training": false},
+    {"minimum": 4, "score_range": "4", "competency_level": "Advanced", "percentage_min": 76, "percentage_max": 100, "training_need_level": "minimal", "priority": "low", "requires_training": false}
+  ]
+}

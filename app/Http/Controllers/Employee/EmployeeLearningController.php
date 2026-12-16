@@ -7,36 +7,27 @@ use App\Models\LearningActionPlan;
 use App\Models\LearningNeedsAnalysis;
 use App\Models\TrainingApplication;
 use App\Models\TrainingProgram;
-use App\Services\LnaAnalyticsService;
+use App\Models\User;
+use App\Rules\CompetencyRating;
+use App\Services\CompetencyScale;
+use App\Services\EmployeeTrainingRecommendations;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class EmployeeLearningController extends Controller
 {
     /**
-     * @return array<string, mixed>
-     */
-    protected function recommendationProfile(LearningNeedsAnalysis $entry): array
-    {
-        return app(LnaAnalyticsService::class)->recommendation($entry);
-    }
-
-    /**
      * @param  Collection<int, LearningNeedsAnalysis>  $entries
      * @return Collection<int, array<string, mixed>>
      */
-    protected function recommendationsFor(Collection $entries): Collection
+    protected function recommendationsFor(Collection $entries, Collection $trainings): Collection
     {
-        return $entries
-            ->filter(fn (LearningNeedsAnalysis $entry): bool => $entry->status === 'reviewed'
-                && $entry->analytics_generated_at !== null
-                && $entry->prescriptive_skills_gap !== null
-                && $entry->predictive_training_recommendation !== null)
-            ->map(fn (LearningNeedsAnalysis $entry) => $this->recommendationProfile($entry))
-            ->values();
+        return app(EmployeeTrainingRecommendations::class)->forEntries($entries, $trainings);
     }
 
     /**
@@ -51,7 +42,7 @@ class EmployeeLearningController extends Controller
         $availableRecommendationCount = 0;
 
         foreach ($recommendations as $recommendation) {
-            $matchedTraining = $trainings->first(fn (TrainingApplication $training) => $training->learning_needs_analysis_id === $recommendation['lna_id']);
+            $matchedTraining = $trainings->firstWhere('id', $recommendation['application_id']);
 
             if (! $matchedTraining) {
                 $availableRecommendationCount++;
@@ -77,7 +68,7 @@ class EmployeeLearningController extends Controller
                 ]);
             }
 
-            if (in_array($matchedTraining->status, ['ongoing', 'completed'], true) || $matchedTraining->is_attended) {
+            if ($matchedTraining->status === 'ongoing') {
                 $notifications->push([
                     'title' => 'Undergo Training Notice',
                     'message' => "Proceed with {$matchedTraining->training_title} and complete all required learning activities.",
@@ -87,11 +78,11 @@ class EmployeeLearningController extends Controller
         }
 
         if ($availableRecommendationCount > 0) {
-            $assessmentLabel = $availableRecommendationCount === 1 ? 'assessment has' : 'assessments have';
+            $trainingLabel = $availableRecommendationCount === 1 ? 'training recommendation is' : 'training recommendations are';
 
             $notifications->push([
                 'title' => 'Training Recommendations Available',
-                'message' => "{$availableRecommendationCount} supervisor-reviewed LNA {$assessmentLabel} training recommendations ready. Review the options below and choose the one that best fits your needs.",
+                'message' => "{$availableRecommendationCount} {$trainingLabel} ready from your reviewed LNA assessments. Open an assessment recommendation to apply.",
                 'type' => 'action',
             ]);
         }
@@ -113,31 +104,6 @@ class EmployeeLearningController extends Controller
         return $notifications->unique('message')->values();
     }
 
-    /**
-     * @return list<array{id: int, title: string, category: string, provider: string|null, delivery_mode: string, venue: string|null, start_date: string|null, end_date: string|null, remaining_slots: int<0, max>}>
-     */
-    protected function publishedPrograms(): array
-    {
-        return array_values(TrainingProgram::query()
-            ->openForEnrollment()
-            ->withCount(['applications as claimed_slots' => fn ($query) => $query->where('status', '!=', 'rejected')])
-            ->orderBy('start_date')
-            ->get()
-            ->filter(fn (TrainingProgram $program): bool => $program->claimed_slots < $program->slots)
-            ->map(fn (TrainingProgram $program): array => [
-                'id' => $program->id,
-                'title' => $program->title,
-                'category' => $program->category,
-                'provider' => $program->provider,
-                'delivery_mode' => $program->delivery_mode,
-                'venue' => $program->venue,
-                'start_date' => $program->start_date?->toDateString(),
-                'end_date' => $program->end_date?->toDateString(),
-                'remaining_slots' => max(0, $program->slots - $program->claimed_slots),
-            ])
-            ->all());
-    }
-
     public function trainings(Request $request): Response
     {
         $user = $request->user();
@@ -154,20 +120,26 @@ class EmployeeLearningController extends Controller
             ->where('user_id', $user->id)
             ->latest()
             ->get();
-        $recommendations = $this->recommendationsFor($lnaEntries);
+        $recommendations = $this->recommendationsFor($lnaEntries, $trainings);
 
         return Inertia::render('Employee/MyTrainings/Index', [
-            'recommendations' => $recommendations->map(function (array $recommendation) use ($trainings) {
-                $applied = $trainings->contains(fn (TrainingApplication $training) => $training->learning_needs_analysis_id === $recommendation['lna_id']
-                    && $training->secretariat_status !== 'returned');
-
-                return [
-                    ...$recommendation,
-                    'has_application' => $applied,
-                ];
-            })->values(),
+            'recommendations' => app(EmployeeTrainingRecommendations::class)->forLatestReview($lnaEntries, $trainings),
             'notifications' => $this->employeeNotifications($recommendations, $trainings, $lapEntries),
-            'programs' => $this->publishedPrograms(),
+            'programs' => TrainingProgram::query()->openForEnrollment()
+                ->withCount(['applications as claimed_slots' => fn ($query) => $query->where('status', '!=', 'rejected')])
+                ->orderBy('start_date')->get()
+                ->filter(fn (TrainingProgram $program): bool => $program->claimed_slots < $program->slots)
+                ->map(fn (TrainingProgram $program): array => [
+                    'id' => $program->id,
+                    'title' => $program->title,
+                    'category' => $program->category,
+                    'provider' => $program->provider,
+                    'delivery_mode' => $program->delivery_mode,
+                    'venue' => $program->venue,
+                    'start_date' => $program->start_date?->toDateString(),
+                    'end_date' => $program->end_date?->toDateString(),
+                    'remaining_slots' => max(0, $program->slots - $program->claimed_slots),
+                ])->values(),
         ]);
     }
 
@@ -184,7 +156,9 @@ class EmployeeLearningController extends Controller
                 ->with('recommendations')
                 ->latest()
                 ->get(),
+            $trainings,
         );
+        $availableRecommendations = $recommendations->where('has_application', false)->values();
 
         return Inertia::render('Employee/TrainingApplications/Index', [
             'trainings' => $trainings
@@ -203,12 +177,9 @@ class EmployeeLearningController extends Controller
                     'secretariat_status' => $item->secretariat_status,
                     'is_attended' => $item->is_attended,
                 ]),
-            'recommendations' => $recommendations
-                ->reject(fn (array $recommendation) => $trainings->contains(
-                    fn (TrainingApplication $training) => $training->learning_needs_analysis_id === $recommendation['lna_id']
-                        && $training->secretariat_status !== 'returned',
-                ))
-                ->values(),
+            'recommendations' => $availableRecommendations,
+            'selectedLnaId' => $availableRecommendations->contains('lna_id', $request->integer('lna_id'))
+                ? (string) $request->integer('lna_id') : '',
         ]);
     }
 
@@ -246,73 +217,69 @@ class EmployeeLearningController extends Controller
 
         $user = $request->user();
         $user->loadMissing('employeeRecord');
-        $lna = LearningNeedsAnalysis::query()
-            ->whereKey($validated['lna_id'])
-            ->where('user_id', $user->id)
-            ->where('status', 'reviewed')
-            ->whereNotNull('analytics_generated_at')
-            ->whereNotNull('prescriptive_skills_gap')
-            ->whereNotNull('predictive_training_recommendation')
-            ->with('recommendations')
-            ->first();
+        $resubmitted = DB::transaction(function () use ($user, $validated): bool {
+            // Keep one application per reviewed LNA, including concurrent submissions.
+            User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+            $entries = LearningNeedsAnalysis::query()->where('user_id', $user->id)->with('recommendations')->get();
+            $trainings = TrainingApplication::query()->where('user_id', $user->id)->latest()->lockForUpdate()->get();
+            $service = app(EmployeeTrainingRecommendations::class);
+            $recommendation = $service->forEntries($entries, $trainings)
+                ->first(fn (array $item): bool => in_array((int) $validated['lna_id'], $item['source_lna_ids'], true));
 
-        if (! $lna) {
-            return back()->withErrors([
-                'lna_id' => 'Select an LNA assessment with supervisor-generated analytics.',
-            ]);
-        }
+            if ($recommendation === null) {
+                throw ValidationException::withMessages([
+                    'lna_id' => 'Select a reviewed LNA with an actionable training recommendation.',
+                ]);
+            }
 
-        $existingApplication = TrainingApplication::query()
-            ->where('user_id', $user->id)
-            ->where('learning_needs_analysis_id', $lna->id)
-            ->first();
+            if ($recommendation['has_application']) {
+                throw ValidationException::withMessages([
+                    'lna_id' => 'An application already exists for this reviewed LNA. Open the existing record to track its progress.',
+                ]);
+            }
 
-        if ($existingApplication !== null && $existingApplication->secretariat_status !== 'returned') {
-            return back()->withErrors([
-                'lna_id' => 'A training application has already been submitted for this reviewed LNA assessment.',
-            ]);
-        }
+            $existingApplication = $service->matchingApplications($recommendation, $trainings)->first();
+            if ($existingApplication !== null && $existingApplication->learningDevelopmentPlan()->exists()) {
+                throw ValidationException::withMessages([
+                    'lna_id' => 'This application already has an L&D Plan and cannot be resubmitted.',
+                ]);
+            }
 
-        if ($existingApplication !== null && $existingApplication->learningDevelopmentPlan()->exists()) {
-            return back()->withErrors([
-                'lna_id' => 'This application already has an L&D Plan and cannot be resubmitted.',
-            ]);
-        }
+            $applicationFields = [
+                'user_id' => $user->id,
+                'learning_needs_analysis_id' => $recommendation['lna_id'],
+                'employee_id' => $user->employee_id,
+                'training_title' => $recommendation['predictive_training_recommendation'],
+                'training_type' => in_array($recommendation['training_type'] ?? null, ['Invitational', 'In-house'], true)
+                    ? $recommendation['training_type']
+                    : 'In-house',
+                'delivery_mode' => null,
+                'provider' => null,
+                'venue' => null,
+                'office' => $user->office ?: $user->employeeRecord?->office,
+                'start_date' => null,
+                'end_date' => null,
+                'progress_percent' => 0,
+                'status' => 'applied',
+                'secretariat_status' => 'pending',
+                'is_attended' => false,
+                'completed_on' => null,
+                'process_remarks' => null,
+                'processed_by' => null,
+                'processed_at' => null,
+                'training_program_id' => null,
+            ];
 
-        $recommendation = $this->recommendationProfile($lna);
+            if ($existingApplication !== null) {
+                $existingApplication->update($applicationFields);
+            } else {
+                TrainingApplication::query()->create($applicationFields);
+            }
 
-        $applicationFields = [
-            'user_id' => $user->id,
-            'learning_needs_analysis_id' => $lna->id,
-            'employee_id' => $user->employee_id,
-            'training_title' => $recommendation['predictive_training_recommendation'],
-            'training_type' => in_array($recommendation['training_type'] ?? null, ['Invitational', 'In-house'], true)
-                ? $recommendation['training_type']
-                : 'In-house',
-            'delivery_mode' => null,
-            'provider' => null,
-            'venue' => null,
-            'office' => $user->office ?: $user->employeeRecord?->office,
-            'start_date' => null,
-            'end_date' => null,
-            'progress_percent' => 0,
-            'status' => 'applied',
-            'secretariat_status' => 'pending',
-            'is_attended' => false,
-            'completed_on' => null,
-            'process_remarks' => null,
-            'processed_by' => null,
-            'processed_at' => null,
-            'training_program_id' => null,
-        ];
+            return $existingApplication !== null;
+        });
 
-        if ($existingApplication !== null) {
-            $existingApplication->update($applicationFields);
-        } else {
-            TrainingApplication::query()->create($applicationFields);
-        }
-
-        return back()->with('success', $existingApplication !== null
+        return back()->with('success', $resubmitted
             ? 'Returned training application resubmitted to the Secretariat.'
             : 'Training application submitted to the Secretariat for processing.');
     }
@@ -344,6 +311,7 @@ class EmployeeLearningController extends Controller
                     'preferred_learning_methods_other' => $item->preferred_learning_methods_other,
                     'assessment_methods' => $item->assessment_methods,
                     'employee_signature' => $item->employee_signature,
+                    'competency_assessment' => $item->status === 'reviewed' ? ($item->competency_assessment ?? CompetencyScale::assess($item)) : null,
                     'status' => $item->status,
                     'submitted_on' => $item->submitted_on?->toDateString(),
                 ]),
@@ -396,7 +364,7 @@ class EmployeeLearningController extends Controller
                 'support_functions' => ['required', 'array', 'size:4'],
                 'support_functions.*' => ['nullable', 'string', 'max:1000'],
                 'skill_assessments' => ['required', 'array', 'min:1'],
-                'skill_assessments.*' => ['required', 'string', 'in:N/A,1,2,3,4'],
+                'skill_assessments.*' => ['required', new CompetencyRating],
                 'preferred_learning_methods' => ['required', 'array', 'min:1'],
                 'preferred_learning_methods.*' => ['string', 'in:Mentorship/Coaching,Self-paced Learning,Workshops/Seminars/Trainings,Others'],
                 'preferred_learning_methods_other' => ['nullable', 'string', 'max:255'],
@@ -407,7 +375,7 @@ class EmployeeLearningController extends Controller
 
             $skills = collect($this->stringMap($validated['skill_assessments']));
             $gapSkills = $skills
-                ->filter(fn (string $rating): bool => in_array($rating, ['N/A', '3', '4'], true) === false);
+                ->filter(fn (string $rating): bool => (CompetencyScale::classify($rating)['requires_training'] ?? false));
             $gaps = $gapSkills
                 ->map(fn (string $rating, string $skill): string => "{$skill} (self-rating: {$rating})")
                 ->values();
@@ -419,9 +387,9 @@ class EmployeeLearningController extends Controller
                 ->map(fn (string $method): string => $method === 'Others'
                     ? ($validated['preferred_learning_methods_other'] ?? 'Other learning method')
                     : $method);
-            $priority = $skills->contains(fn (string $rating): bool => $rating === '1')
-                ? 'high'
-                : ($skills->contains(fn (string $rating): bool => $rating === '2') ? 'medium' : 'low');
+            $lowestRating = $skills->map(fn (string $rating): ?float => CompetencyScale::rating($rating))
+                ->filter(fn (?float $rating): bool => $rating !== null)->min();
+            $priority = CompetencyScale::classify($lowestRating)['priority'] ?? 'low';
 
             $user = $request->user();
 
@@ -557,8 +525,8 @@ class EmployeeLearningController extends Controller
         $result = [];
 
         foreach ($values as $key => $value) {
-            if (is_string($key) && is_string($value)) {
-                $result[$key] = $value;
+            if (is_string($key) && (is_string($value) || is_int($value) || is_float($value))) {
+                $result[$key] = (string) $value;
             }
         }
 

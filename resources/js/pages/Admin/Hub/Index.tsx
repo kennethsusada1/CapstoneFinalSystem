@@ -8,7 +8,7 @@ const PILLAR_CFG = {
         label: 'PMS',
         full: 'Performance Management System',
         icon: 'bi-bar-chart-fill',
-        color: '#10b981',
+        color: 'var(--admin-success)',
         desc: 'UWP → OPCR → IPCR → IDP → Training Referral',
     },
 };
@@ -41,7 +41,7 @@ function CredentialRow({ label, value, secret = false }: { label: string; value:
         return (
             <div style={{ marginBottom: '0.85rem' }}>
                 <div style={credLabel}>{label}</div>
-                <div style={{ ...credBox, color: '#f87171', fontSize: '0.72rem' }}>
+                <div style={{ ...credBox, color: 'var(--admin-danger)', fontSize: '0.72rem' }}>
                     Not configured — set this in L&amp;D <code>.env</code>
                 </div>
             </div>
@@ -65,11 +65,11 @@ function CredentialRow({ label, value, secret = false }: { label: string; value:
                 </div>
                 {secret && (
                     <button type="button" onClick={() => setRevealed(r => !r)} style={credBtn} title={revealed ? 'Hide' : 'Reveal'}>
-                        <i className={`bi ${revealed ? 'bi-eye-slash' : 'bi-eye'}`} />
+                        {revealed ? 'Hide' : 'Show'}
                     </button>
                 )}
                 <button type="button" onClick={copy} style={credBtn} title="Copy">
-                    <i className={`bi ${copied ? 'bi-check-lg' : 'bi-clipboard'}`} style={{ color: copied ? '#22c55e' : undefined }} />
+                    {copied ? 'Copied' : 'Copy'}
                 </button>
             </div>
         </div>
@@ -122,15 +122,13 @@ function SidePanel({ connection, credentials, onClose }: {
                 {/* Header */}
                 <div style={{ padding: '1.25rem 1.5rem', borderBottom: '1px solid var(--admin-border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                        <div style={{ width: 40, height: 40, borderRadius: 10, background: `${cfg.color}12`, border: `1px solid ${cfg.color}25`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: cfg.color }}>
-                            <i className={`bi ${cfg.icon}`} style={{ fontSize: '1.1rem' }} />
-                        </div>
+
                         <div>
                             <div style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--admin-text-primary)' }}>{cfg.full}</div>
                             <div style={{ fontSize: '0.72rem', color: 'var(--admin-text-muted)', marginTop: 2 }}>{cfg.desc}</div>
                         </div>
                     </div>
-                    <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--admin-text-muted)', fontSize: '1.3rem', padding: 4, lineHeight: 1 }}>×</button>
+                    <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--admin-text-muted)', fontSize: '1.3rem', padding: 4, lineHeight: 1 }}>Close</button>
                 </div>
 
                 {/* Body */}
@@ -138,9 +136,9 @@ function SidePanel({ connection, credentials, onClose }: {
 
                     {/* Status banner */}
                     {isConnected && (
-                        <div style={{ padding: '1rem', borderRadius: 12, background: 'rgba(59,130,246,0.06)', border: '1px solid rgba(59,130,246,0.15)', marginBottom: '1.25rem' }}>
+                        <div style={{ padding: '1rem', borderRadius: 'var(--admin-radius)', background: 'rgba(59,130,246,0.06)', border: '1px solid rgba(59,130,246,0.15)', marginBottom: '1.25rem' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700, fontSize: '0.85rem', color: 'var(--admin-accent)' }}>
-                                <i className="bi bi-check-circle-fill" /> Connected
+                                 Connected
                             </div>
                             {connection.accepted_at && (
                                 <div style={{ fontSize: '0.72rem', color: 'var(--admin-text-muted)', marginTop: '0.35rem' }}>
@@ -154,9 +152,9 @@ function SidePanel({ connection, credentials, onClose }: {
                     )}
 
                     {isPending && (
-                        <div style={{ padding: '1rem', borderRadius: 12, background: 'rgba(234,179,8,0.06)', border: '1px solid rgba(234,179,8,0.25)', marginBottom: '1.25rem' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700, fontSize: '0.85rem', color: '#ca8a04' }}>
-                                <i className="bi bi-hourglass-split" /> Pending Acceptance
+                        <div style={{ padding: '1rem', borderRadius: 'var(--admin-radius)', background: 'rgba(234,179,8,0.06)', border: '1px solid rgba(234,179,8,0.25)', marginBottom: '1.25rem' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700, fontSize: '0.85rem', color: 'var(--admin-warning)' }}>
+                                 Pending Acceptance
                             </div>
                             <p style={{ fontSize: '0.75rem', color: 'var(--admin-text-muted)', marginTop: '0.35rem', lineHeight: 1.5, marginBottom: 0 }}>
                                 Smart PMS has sent a connection request. Accept to enable the integration.
@@ -175,9 +173,9 @@ function SidePanel({ connection, credentials, onClose }: {
                     )}
 
                     {isRejected && (
-                        <div style={{ padding: '1rem', borderRadius: 12, background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.2)', marginBottom: '1.25rem' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700, fontSize: '0.85rem', color: '#f87171' }}>
-                                <i className="bi bi-x-circle-fill" /> Connection Rejected
+                        <div style={{ padding: '1rem', borderRadius: 'var(--admin-radius)', background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.2)', marginBottom: '1.25rem' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700, fontSize: '0.85rem', color: 'var(--admin-danger)' }}>
+                                 Connection Rejected
                             </div>
                             <p style={{ fontSize: '0.75rem', color: 'var(--admin-text-muted)', marginTop: '0.35rem', lineHeight: 1.5, marginBottom: 0 }}>
                                 The connection request was rejected. PMS can send a new request at any time.
@@ -186,9 +184,9 @@ function SidePanel({ connection, credentials, onClose }: {
                     )}
 
                     {isDisconnected && (
-                        <div style={{ padding: '1rem', borderRadius: 12, background: 'rgba(100,100,100,0.05)', border: '1px solid var(--admin-border)', marginBottom: '1.25rem' }}>
+                        <div style={{ padding: '1rem', borderRadius: 'var(--admin-radius)', background: 'rgba(100,100,100,0.05)', border: '1px solid var(--admin-border)', marginBottom: '1.25rem' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700, fontSize: '0.85rem', color: 'var(--admin-text-muted)' }}>
-                                <i className="bi bi-plug" /> Not Connected
+                                 Not Connected
                             </div>
                             <p style={{ fontSize: '0.75rem', color: 'var(--admin-text-muted)', marginTop: '0.35rem', marginBottom: 0 }}>
                                 Waiting for Smart PMS to initiate a connection request via their HRMO Hub.
@@ -199,7 +197,7 @@ function SidePanel({ connection, credentials, onClose }: {
                     {/* Inline message */}
                     {message && (
                         <div style={{
-                            padding: '0.65rem 0.85rem', borderRadius: 10, marginBottom: '1rem',
+                            padding: '0.65rem 0.85rem', borderRadius: 'var(--admin-radius)', marginBottom: '1rem',
                             fontSize: '0.78rem', fontWeight: 600,
                             background: message.type === 'success' ? 'rgba(34,197,94,0.08)' : 'rgba(239,68,68,0.08)',
                             border: `1px solid ${message.type === 'success' ? 'rgba(34,197,94,0.2)' : 'rgba(239,68,68,0.2)'}`,
@@ -212,7 +210,7 @@ function SidePanel({ connection, credentials, onClose }: {
                     {/* Credentials for PMS — always visible so admin can share them */}
                     <div style={{ borderTop: '1px solid var(--admin-border)', paddingTop: '1rem', marginTop: '0.25rem', marginBottom: '1.25rem' }}>
                         <div style={{ fontWeight: 700, fontSize: '0.75rem', color: 'var(--admin-text-muted)', letterSpacing: '0.07em', textTransform: 'uppercase', marginBottom: '0.85rem' }}>
-                            <i className="bi bi-key-fill" style={{ marginRight: '0.4rem' }} />
+
                             Credentials for PMS Admin
                         </div>
                         <p style={{ fontSize: '0.72rem', color: 'var(--admin-text-muted)', marginBottom: '1rem', lineHeight: 1.5 }}>
@@ -231,14 +229,14 @@ function SidePanel({ connection, credentials, onClose }: {
                                     onClick={() => post('/admin/hub/accept', 'Connection accepted')}
                                     disabled={loading}
                                     style={{ ...btnPrimary, opacity: loading ? 0.5 : 1, cursor: loading ? 'not-allowed' : 'pointer' }}>
-                                    <i className="bi bi-check-lg" style={{ marginRight: '0.3rem' }} />
+
                                     {loading ? 'Processing…' : 'Accept Connection'}
                                 </button>
                                 <button
                                     type="button"
                                     onClick={() => post('/admin/hub/reject', 'Connection rejected')}
                                     disabled={loading}
-                                    style={{ ...btnOutline, borderColor: 'rgba(239,68,68,0.3)', background: 'rgba(239,68,68,0.06)', color: '#f87171', cursor: loading ? 'not-allowed' : 'pointer' }}>
+                                    style={{ ...btnOutline, borderColor: 'rgba(239,68,68,0.3)', background: 'rgba(239,68,68,0.06)', color: 'var(--admin-danger)', cursor: loading ? 'not-allowed' : 'pointer' }}>
                                     Reject
                                 </button>
                             </>
@@ -248,7 +246,7 @@ function SidePanel({ connection, credentials, onClose }: {
                                 type="button"
                                 onClick={() => post('/admin/hub/disconnect', 'Disconnected')}
                                 disabled={loading}
-                                style={{ ...btnOutline, borderColor: 'rgba(239,68,68,0.3)', background: 'rgba(239,68,68,0.06)', color: '#f87171', cursor: loading ? 'not-allowed' : 'pointer' }}>
+                                style={{ ...btnOutline, borderColor: 'rgba(239,68,68,0.3)', background: 'rgba(239,68,68,0.06)', color: 'var(--admin-danger)', cursor: loading ? 'not-allowed' : 'pointer' }}>
                                 {loading ? 'Processing…' : 'Disconnect'}
                             </button>
                         )}
@@ -256,7 +254,7 @@ function SidePanel({ connection, credentials, onClose }: {
                 </div>
             </div>
 
-            <style>{`@keyframes slideIn { from { transform: translateX(100%); } to { transform: translateX(0); } }`}</style>
+
         </div>
     );
 }
@@ -278,7 +276,7 @@ function RequestModal({ connection, onAccept, onReject, onClose, loading }: {
             {/* Modal */}
             <div style={{
                 position: 'relative', width: '100%', maxWidth: 420,
-                background: 'var(--admin-card)', borderRadius: 16,
+                background: 'var(--admin-card)', borderRadius: 'var(--admin-radius)',
                 border: '1px solid var(--admin-border-strong)',
                 boxShadow: '0 24px 60px rgba(0,0,0,0.4)',
                 padding: '1.75rem',
@@ -286,8 +284,8 @@ function RequestModal({ connection, onAccept, onReject, onClose, loading }: {
             }}>
                 {/* Icon + title */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', marginBottom: '1.25rem' }}>
-                    <div style={{ width: 46, height: 46, borderRadius: 12, background: 'rgba(234,179,8,0.1)', border: '1px solid rgba(234,179,8,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ca8a04', flexShrink: 0 }}>
-                        <i className="bi bi-link-45deg" style={{ fontSize: '1.4rem' }} />
+                    <div style={{ width: 46, height: 46, borderRadius: 'var(--admin-radius)', background: 'rgba(234,179,8,0.1)', border: '1px solid rgba(234,179,8,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--admin-warning)', flexShrink: 0 }}>
+
                     </div>
                     <div>
                         <div style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--admin-text-primary)' }}>
@@ -300,7 +298,7 @@ function RequestModal({ connection, onAccept, onReject, onClose, loading }: {
                 </div>
 
                 {/* Details */}
-                <div style={{ padding: '0.85rem 1rem', borderRadius: 10, background: 'rgba(234,179,8,0.05)', border: '1px solid rgba(234,179,8,0.15)', marginBottom: '1.25rem' }}>
+                <div style={{ padding: '0.85rem 1rem', borderRadius: 'var(--admin-radius)', background: 'rgba(234,179,8,0.05)', border: '1px solid rgba(234,179,8,0.15)', marginBottom: '1.25rem' }}>
                     <div style={{ fontSize: '0.78rem', color: 'var(--admin-text-muted)', lineHeight: 1.6 }}>
                         <div><strong style={{ color: 'var(--admin-text-primary)' }}>From:</strong> {connection.pms_base_url || 'Smart PMS'}</div>
                         {connection.requested_at && (
@@ -318,28 +316,28 @@ function RequestModal({ connection, onAccept, onReject, onClose, loading }: {
                         type="button"
                         onClick={onAccept}
                         disabled={loading}
-                        style={{ flex: 1, padding: '0.65rem', borderRadius: 10, border: 'none', background: '#10b981', color: '#fff', fontWeight: 700, fontSize: '0.85rem', fontFamily: 'inherit', cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.6 : 1 }}>
-                        <i className="bi bi-check-lg" style={{ marginRight: '0.35rem' }} />
+                        style={{ flex: 1, padding: '0.65rem', borderRadius: 'var(--admin-radius)', border: 'none', background: '#216044', color: '#fff', fontWeight: 700, fontSize: '0.85rem', fontFamily: 'inherit', cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.6 : 1 }}>
+
                         {loading ? 'Processing…' : 'Accept'}
                     </button>
                     <button
                         type="button"
                         onClick={onReject}
                         disabled={loading}
-                        style={{ flex: 1, padding: '0.65rem', borderRadius: 10, border: '1px solid rgba(239,68,68,0.3)', background: 'rgba(239,68,68,0.06)', color: '#f87171', fontWeight: 700, fontSize: '0.85rem', fontFamily: 'inherit', cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.6 : 1 }}>
-                        <i className="bi bi-x-lg" style={{ marginRight: '0.35rem' }} />
+                        style={{ flex: 1, padding: '0.65rem', borderRadius: 'var(--admin-radius)', border: '1px solid rgba(239,68,68,0.3)', background: 'rgba(239,68,68,0.06)', color: 'var(--admin-danger)', fontWeight: 700, fontSize: '0.85rem', fontFamily: 'inherit', cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.6 : 1 }}>
+
                         Reject
                     </button>
                     <button
                         type="button"
                         onClick={onClose}
-                        style={{ padding: '0.65rem 0.85rem', borderRadius: 10, border: '1px solid var(--admin-border)', background: 'transparent', color: 'var(--admin-text-muted)', fontFamily: 'inherit', cursor: 'pointer', fontSize: '0.78rem' }}>
+                        style={{ padding: '0.65rem 0.85rem', borderRadius: 'var(--admin-radius)', border: '1px solid var(--admin-border)', background: 'transparent', color: 'var(--admin-text-muted)', fontFamily: 'inherit', cursor: 'pointer', fontSize: '0.78rem' }}>
                         Later
                     </button>
                 </div>
             </div>
 
-            <style>{`@keyframes modalIn { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: scale(1); } }`}</style>
+
         </div>
     );
 }
@@ -411,9 +409,7 @@ return;
                 {/* Page header card — identical to PMS */}
                 <div style={card}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-                        <div style={{ ...iconBox, width: 42, height: 42 }}>
-                            <i className="bi bi-grid-3x3-gap-fill" style={{ fontSize: '1.1rem' }} />
-                        </div>
+
                         <div>
                             <p style={statLabel}>System Integration</p>
                             <h1 style={{ ...cardHeader, fontSize: '1.6rem', marginBottom: 0 }}>HRMO Hub</h1>
@@ -432,15 +428,13 @@ return;
                         padding: '1rem 1.25rem',
                         borderBottom: '1px solid var(--admin-border)',
                     }}>
-                        <div style={{ width: 40, height: 40, borderRadius: 10, background: 'rgba(139,92,246,0.1)', border: '1px solid rgba(139,92,246,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#8b5cf6', flexShrink: 0 }}>
-                            <i className="bi bi-book-fill" style={{ fontSize: '1.1rem' }} />
-                        </div>
+
                         <div style={{ flex: 1, minWidth: 0 }}>
                             <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--admin-text-primary)' }}>L&amp;D</div>
                             <div style={{ fontSize: '0.73rem', color: 'var(--admin-text-muted)', marginTop: 1 }}>Learning &amp; Development</div>
                         </div>
                         <span style={badgeGreen}>Built-in</span>
-                        <i className="bi bi-chevron-right" style={{ fontSize: '0.8rem', color: 'var(--admin-border)', flexShrink: 0 }} />
+
                     </div>
 
                     {/* PMS pillar — clickable */}
@@ -453,9 +447,7 @@ return;
                         }}
                         onMouseEnter={e => (e.currentTarget.style.background = 'var(--admin-bg-secondary)')}
                         onMouseLeave={e => (e.currentTarget.style.background = '')}>
-                        <div style={{ width: 40, height: 40, borderRadius: 10, background: `${cfg.color}10`, border: `1px solid ${cfg.color}20`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: cfg.color, flexShrink: 0 }}>
-                            <i className={`bi ${cfg.icon}`} style={{ fontSize: '1.1rem' }} />
-                        </div>
+
                         <div style={{ flex: 1, minWidth: 0 }}>
                             <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--admin-text-primary)' }}>{cfg.label}</div>
                             <div style={{ fontSize: '0.73rem', color: 'var(--admin-text-muted)', marginTop: 1 }}>{cfg.full}</div>
@@ -469,7 +461,7 @@ return;
                         ) : (
                             <span style={badgeGray}>Not Connected</span>
                         )}
-                        <i className="bi bi-chevron-right" style={{ fontSize: '0.8rem', color: 'var(--admin-text-muted)', flexShrink: 0 }} />
+
                     </div>
                 </div>
             </div>
@@ -484,21 +476,19 @@ return;
 
 // ── Styles (identical to PMS) ─────────────────────────────────────────────────
 
-const card: React.CSSProperties = { background: 'var(--admin-card)', border: '1px solid var(--admin-border-strong)', borderRadius: 'var(--admin-radius)', padding: '1.25rem 1.5rem', boxShadow: 'var(--admin-shadow)' };
+const card: React.CSSProperties = { background: 'var(--admin-card)', border: '1px solid var(--admin-border-strong)', borderRadius: 'var(--admin-radius)', padding: '1.25rem 1.5rem', boxShadow: 'none' };
 const statLabel: React.CSSProperties = { fontSize: '0.72rem', fontWeight: 600, color: 'var(--admin-text-muted)', letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: '0.25rem' };
 const statCaption: React.CSSProperties = { fontSize: '0.75rem', color: 'var(--admin-text-secondary)', marginTop: '0.1rem' };
 const cardHeader: React.CSSProperties = { fontWeight: 700, fontSize: '0.9rem', color: 'var(--admin-text-primary)', marginBottom: '0.75rem' };
-const iconBox: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 34, height: 34, borderRadius: 10, border: '1px solid var(--admin-border)', background: 'rgba(59,130,246,0.08)', color: 'var(--admin-accent)', flexShrink: 0 };
+const badgeGreen: React.CSSProperties  = { padding: '0.2rem 0.7rem', borderRadius: 'var(--admin-radius)', fontSize: '0.67rem', fontWeight: 700, background: 'rgba(34,197,94,0.1)',   color: 'var(--admin-success)',               border: '1px solid rgba(34,197,94,0.2)',  whiteSpace: 'nowrap' };
+const badgeBlue: React.CSSProperties   = { padding: '0.2rem 0.7rem', borderRadius: 'var(--admin-radius)', fontSize: '0.67rem', fontWeight: 700, background: 'rgba(59,130,246,0.1)',  color: 'var(--admin-accent)',   border: '1px solid rgba(59,130,246,0.2)', whiteSpace: 'nowrap' };
+const badgeYellow: React.CSSProperties = { padding: '0.2rem 0.7rem', borderRadius: 'var(--admin-radius)', fontSize: '0.67rem', fontWeight: 700, background: 'rgba(234,179,8,0.1)',   color: 'var(--admin-warning)',               border: '1px solid rgba(234,179,8,0.25)', whiteSpace: 'nowrap' };
+const badgeRed: React.CSSProperties    = { padding: '0.2rem 0.7rem', borderRadius: 'var(--admin-radius)', fontSize: '0.67rem', fontWeight: 700, background: 'rgba(239,68,68,0.1)',   color: 'var(--admin-danger)',               border: '1px solid rgba(239,68,68,0.2)',  whiteSpace: 'nowrap' };
+const badgeGray: React.CSSProperties   = { padding: '0.2rem 0.7rem', borderRadius: 'var(--admin-radius)', fontSize: '0.67rem', fontWeight: 700, background: 'rgba(100,100,100,0.08)', color: 'var(--admin-text-muted)', border: '1px solid var(--admin-border)', whiteSpace: 'nowrap' };
 
-const badgeGreen: React.CSSProperties  = { padding: '0.2rem 0.7rem', borderRadius: 99, fontSize: '0.67rem', fontWeight: 700, background: 'rgba(34,197,94,0.1)',   color: '#22c55e',               border: '1px solid rgba(34,197,94,0.2)',  whiteSpace: 'nowrap' };
-const badgeBlue: React.CSSProperties   = { padding: '0.2rem 0.7rem', borderRadius: 99, fontSize: '0.67rem', fontWeight: 700, background: 'rgba(59,130,246,0.1)',  color: 'var(--admin-accent)',   border: '1px solid rgba(59,130,246,0.2)', whiteSpace: 'nowrap' };
-const badgeYellow: React.CSSProperties = { padding: '0.2rem 0.7rem', borderRadius: 99, fontSize: '0.67rem', fontWeight: 700, background: 'rgba(234,179,8,0.1)',   color: '#ca8a04',               border: '1px solid rgba(234,179,8,0.25)', whiteSpace: 'nowrap' };
-const badgeRed: React.CSSProperties    = { padding: '0.2rem 0.7rem', borderRadius: 99, fontSize: '0.67rem', fontWeight: 700, background: 'rgba(239,68,68,0.1)',   color: '#f87171',               border: '1px solid rgba(239,68,68,0.2)',  whiteSpace: 'nowrap' };
-const badgeGray: React.CSSProperties   = { padding: '0.2rem 0.7rem', borderRadius: 99, fontSize: '0.67rem', fontWeight: 700, background: 'rgba(100,100,100,0.08)', color: 'var(--admin-text-muted)', border: '1px solid var(--admin-border)', whiteSpace: 'nowrap' };
-
-const btnPrimary: React.CSSProperties = { padding: '0.55rem 1.25rem', borderRadius: 8, border: 'none', background: 'var(--admin-accent)', color: '#fff', fontSize: '0.8rem', fontWeight: 700, fontFamily: 'inherit' };
-const btnOutline: React.CSSProperties = { padding: '0.55rem 1rem', borderRadius: 8, border: '1px solid var(--admin-border-strong)', background: 'transparent', color: 'var(--admin-text-primary)', fontSize: '0.8rem', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer' };
+const btnPrimary: React.CSSProperties = { padding: '0.55rem 1.25rem', borderRadius: 'var(--admin-radius)', border: 'none', background: '#204f85', color: '#fff', fontSize: '0.8rem', fontWeight: 700, fontFamily: 'inherit' };
+const btnOutline: React.CSSProperties = { padding: '0.55rem 1rem', borderRadius: 'var(--admin-radius)', border: '1px solid var(--admin-border-strong)', background: 'transparent', color: 'var(--admin-text-primary)', fontSize: '0.8rem', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer' };
 
 const credLabel: React.CSSProperties = { fontSize: '0.68rem', fontWeight: 600, color: 'var(--admin-text-muted)', letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: '0.3rem' };
-const credBox: React.CSSProperties   = { padding: '0.5rem 0.75rem', borderRadius: 8, background: 'var(--admin-bg-secondary)', border: '1px solid var(--admin-border)', color: 'var(--admin-text-secondary)', fontSize: '0.8rem' };
-const credBtn: React.CSSProperties   = { flexShrink: 0, width: 30, height: 30, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 7, border: '1px solid var(--admin-border)', background: 'var(--admin-bg-secondary)', color: 'var(--admin-text-muted)', cursor: 'pointer', fontSize: '0.85rem' };
+const credBox: React.CSSProperties   = { padding: '0.5rem 0.75rem', borderRadius: 'var(--admin-radius)', background: 'var(--admin-bg-secondary)', border: '1px solid var(--admin-border)', color: 'var(--admin-text-secondary)', fontSize: '0.8rem' };
+const credBtn: React.CSSProperties   = { flexShrink: 0, minWidth: 52, minHeight: 36, padding: '0.35rem 0.5rem', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 'var(--admin-radius)', border: '1px solid var(--admin-border-strong)', background: 'var(--admin-bg-secondary)', color: 'var(--admin-text-primary)', cursor: 'pointer', fontSize: '0.75rem' };

@@ -1,5 +1,5 @@
 import AppLayout from '@/layouts/AppLayout';
-import { EmptyState, PageHero, Panel, SecretariatStyles, StatCard, StatusPill } from '../Shared';
+import { EmptyState, PageHero, Panel, StatCard, StatusPill } from '../Shared';
 
 export default function Index({ summary, activities, offices }) {
     return (
@@ -7,25 +7,24 @@ export default function Index({ summary, activities, offices }) {
             <div className="sec-page">
                 <PageHero
                     kicker="TERMINAL REPORTING DESK"
-                    title="Turn activity records into accountable results."
+                    title="Training reports"
                     description="Generate terminal training activity summaries and review participation and completion across offices."
                     href="/secretariat/reports/export"
                     action="Download PDF report"
-                    icon="bi-file-earmark-pdf"
                 />
-                <div className="sec-row" style={{ justifyContent: 'flex-end' }}><a className="sec-button" href="/secretariat/reports/ld-plans"><i className="bi bi-journal-text" />Open L&amp;D Plan reports</a></div>
+                <div className="sec-row" style={{ justifyContent: 'flex-end' }}><a className="sec-button" href="/secretariat/reports/ld-plans">Open L&amp;D Plan reports</a></div>
 
                 <section className="sec-stats">
-                    <StatCard label="Report Ready" value={summary?.total_applications ?? 0} icon="bi-files" />
-                    <StatCard label="Approved Activities" value={summary?.approved_activities ?? 0} icon="bi-calendar2-check" color="#38bdf8" />
-                    <StatCard label="Completed" value={summary?.completed_activities ?? 0} icon="bi-patch-check" color="#34d399" />
-                    <StatCard label="Completion Rate" value={`${summary?.completion_rate ?? 0}%`} icon="bi-graph-up-arrow" color="#facc15" />
+                    <StatCard label="Report Ready" value={summary?.total_applications ?? 0} />
+                    <StatCard label="Approved Activities" value={summary?.approved_activities ?? 0} color="#38bdf8" />
+                    <StatCard label="Completed" value={summary?.completed_activities ?? 0} color="#34d399" />
+                    <StatCard label="Completion Rate" value={`${summary?.completion_rate ?? 0}%`} color="#facc15" />
                 </section>
 
                 <section className="sec-grid-2">
                     <Panel title="Terminal Activity Summary" subtitle="Consolidated training outcomes by activity">
                         {(activities ?? []).length === 0 ? (
-                            <EmptyState icon="bi-bar-chart" title="No reportable activities" text="A completed training becomes reportable after the Secretariat receives its submitted LAP." />
+                            <EmptyState title="No reportable activities" text="A completed training becomes reportable after the Secretariat receives its submitted LAP." />
                         ) : (
                             <div className="sec-list">
                                 {(activities ?? []).map((item) => (
@@ -48,7 +47,7 @@ export default function Index({ summary, activities, offices }) {
 
                     <Panel title="Office Participation" subtitle="Applications and completion by office">
                         <div className="sec-list">
-                            {(offices ?? []).length === 0 && <EmptyState icon="bi-building" title="No office data" text="Office participation will appear here." />}
+                            {(offices ?? []).length === 0 && <EmptyState title="No office data" text="Office participation will appear here." />}
                             {(offices ?? []).map((item) => (
                                 <div className="sec-item" key={item.office}>
                                     <div className="sec-row">
@@ -82,7 +81,6 @@ export default function Index({ summary, activities, offices }) {
                 </Panel>
 
             </div>
-            <SecretariatStyles />
         </AppLayout>
     );
 }

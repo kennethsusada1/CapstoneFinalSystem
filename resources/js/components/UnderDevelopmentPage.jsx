@@ -1,6 +1,6 @@
 import AppLayout from '@/layouts/AppLayout';
 
-export default function UnderDevelopmentPage({ title, description, icon = 'bi bi-tools', message = 'This section is coming soon.' }) {
+export default function UnderDevelopmentPage({ title, description, message = 'This section is coming soon.' }) {
     return (
         <AppLayout title={title} description={description}>
             <div
@@ -16,7 +16,7 @@ export default function UnderDevelopmentPage({ title, description, icon = 'bi bi
                     padding: '1rem',
                 }}
             >
-                <i className={icon} style={{ fontSize: '2rem', opacity: 0.4 }} />
+
                 <div style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--admin-text-primary)' }}>Under Development</div>
                 <div style={{ fontSize: '0.82rem', maxWidth: 420 }}>{message}</div>
             </div>

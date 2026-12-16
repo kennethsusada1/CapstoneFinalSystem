@@ -13,12 +13,15 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import inspect
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
 from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score, f1_score, roc_auc_score
+from competency_rubric import RUBRIC, target_columns
 
 
 NUMERIC_FEATURES = [
@@ -107,13 +110,14 @@ def transform(rows: list[dict[str, str]], schema: dict) -> np.ndarray:
     return matrix
 
 
+def logistic_estimator():
+    # scikit-learn 1.10 uses alpha; older supported releases use inverse C.
+    regularization = {'alpha': 1 / 12.5} if 'alpha' in inspect.signature(LogisticRegression).parameters else {'C': 12.5}
+    return LogisticRegression(**regularization, solver='lbfgs', max_iter=3000, random_state=42)
+
+
 def fit(matrix: np.ndarray, labels: np.ndarray) -> tuple[np.ndarray, float]:
-    estimator = LogisticRegression(
-        C=12.5,
-        solver="lbfgs",
-        max_iter=3000,
-        random_state=42,
-    )
+    estimator = logistic_estimator()
     estimator.fit(matrix, labels)
 
     return estimator.coef_[0].astype(float), float(estimator.intercept_[0])
@@ -125,11 +129,7 @@ def roc_auc(labels: np.ndarray, probabilities: np.ndarray) -> float | None:
     if positives == 0 or negatives == 0:
         return None
 
-    order = np.argsort(probabilities)
-    ranks = np.empty_like(order, dtype=float)
-    ranks[order] = np.arange(1, len(probabilities) + 1)
-    positive_rank_sum = float(np.sum(ranks[labels == 1]))
-    return (positive_rank_sum - positives * (positives + 1) / 2) / (positives * negatives)
+    return float(roc_auc_score(labels, probabilities))
 
 
 def metrics(labels: np.ndarray, probabilities: np.ndarray, threshold: float = 0.5) -> dict:
@@ -191,6 +191,23 @@ def train_model(rows: list[dict[str, str]], threshold: float) -> tuple[dict, dic
     }, metrics(labels, sigmoid(matrix @ weights + intercept), threshold)
 
 
+def train_competency_classifier(rows, schema):
+    labels = np.array([row['training_need_level'] for row in rows])
+    expected = {band['training_need_level'] for band in RUBRIC['bands']}
+    if set(labels) != expected:
+        raise ValueError('Four-band training requires high, moderate, low, and minimal examples in the training years.')
+    estimator = logistic_estimator()
+    estimator.fit(transform(rows, schema), labels)
+    return estimator
+
+
+def classifier_metrics(estimator, rows, schema):
+    actual = [row['training_need_level'] for row in rows]
+    predicted = estimator.predict(transform(rows, schema))
+    return {'rows': len(rows), 'accuracy': round(float(accuracy_score(actual, predicted)), 4),
+            'macro_f1': round(float(f1_score(actual, predicted, average='macro', zero_division=0)), 4)}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", required=True, type=Path, help="Competency-level CSV dataset")
@@ -206,6 +223,14 @@ def main() -> None:
     args = parser.parse_args()
 
     rows = read_rows(args.input)
+    for index, row in enumerate(rows, start=2):
+        if 'supervisor_assessment' not in row:
+            raise ValueError(f'CSV row {index} is missing the supervisor score used to assign competency labels.')
+        targets = target_columns(row['supervisor_assessment'])
+        if int(row[TARGET]) != targets[TARGET]:
+            raise ValueError(f'CSV row {index} has a training-needed label that disagrees with the competency rubric.')
+        for key, value in targets.items():
+            row[key] = str(value)
     years = sorted({int(row["year"]) for row in rows})
     latest_year = years[-1]
     train_rows = [row for row in rows if int(row["year"]) < latest_year]
@@ -213,10 +238,21 @@ def main() -> None:
 
     validation_model, validation_metrics = train_model(train_rows, args.threshold)
     final_model, training_metrics = train_model(rows, args.threshold)
+    validation_classifier = train_competency_classifier(train_rows, validation_model)
+    final_classifier = train_competency_classifier(rows, final_model)
     artifact = {
         "model_version": args.model_version,
         "algorithm": "binary logistic regression with L2 regularization",
         "target": TARGET,
+        "target_definition": RUBRIC,
+        "competency_classification": {
+            "target": "training_need_level",
+            "algorithm": "multinomial logistic regression with L2 regularization",
+            "classes": final_classifier.classes_.tolist(),
+            "weights": np.round(final_classifier.coef_, 10).tolist(),
+            "intercepts": np.round(final_classifier.intercept_, 10).tolist(),
+            "class_counts": dict(Counter(row['training_need_level'] for row in rows)),
+        },
         "trained_at": datetime.now(timezone.utc).isoformat(),
         "dataset": {
             "path": args.input.name,
@@ -230,6 +266,7 @@ def main() -> None:
         "validation": {
             "train_years": years[:-1],
             "test_years": [latest_year],
+            "competency_metrics": classifier_metrics(validation_classifier, test_rows, validation_model),
             "metrics": metrics(
                 np.array([int(row[TARGET]) for row in test_rows], dtype=int),
                 sigmoid(

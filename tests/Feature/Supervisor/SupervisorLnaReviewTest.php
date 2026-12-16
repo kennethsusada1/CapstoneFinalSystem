@@ -144,7 +144,7 @@ test('supervisor can review an lna assessment from their office', function () {
         ])
         ->supervisor_signature->toBe($supervisor->name)
         ->supervisor_signed_on->toDateString()->toBe('2026-08-13')
-        ->prescriptive_skills_gap->toBe('Communication Skills, Technical Writing')
+        ->prescriptive_skills_gap->toBe('Technical Writing')
         ->predictive_training_recommendation->toBe('Technical Writing and Presentation Skills Training')
         ->analytics_generated_at->not->toBeNull();
 });

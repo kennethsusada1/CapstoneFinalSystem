@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import AppLayout from '@/layouts/AppLayout';
-import { EmptyState, PageHero, Panel, StatCard, StatusPill, SupervisorStyles } from '../Shared';
+import { EmptyState, PageHero, Panel, StatCard, StatusPill } from '../Shared';
 
 const toneFor = (status) => status === 'completed' ? 'success' : status === 'ongoing' ? 'warning' : 'info';
 
@@ -11,15 +11,15 @@ export default function Index({ trainingApplications, programs }) {
     return (
         <AppLayout title="Trainings" description="Supervisor / Team Training Monitor">
             <div className="sup-page">
-                <PageHero kicker="LEARNING OPERATIONS" title="Keep every learning commitment visible." description="Monitor your assigned team’s applications and progress alongside the Secretariat’s published training schedule." href="/supervisor/team" action="Review my team" icon="bi-people" />
+                <PageHero kicker="LEARNING OPERATIONS" title="Team training" description="Monitor your assigned team’s applications and progress alongside the Secretariat’s published training schedule." href="/supervisor/team" action="Review my team" />
                 <section className="sup-stats">
-                    <StatCard label="Applications" value={(trainingApplications ?? []).length} icon="bi-files" />
-                    <StatCard label="Applied" value={(trainingApplications ?? []).filter((item) => item.status === 'applied').length} icon="bi-hourglass-split" color="#38bdf8" />
-                    <StatCard label="Ongoing" value={(trainingApplications ?? []).filter((item) => item.status === 'ongoing').length} icon="bi-play-circle-fill" color="#facc15" />
-                    <StatCard label="Completed" value={(trainingApplications ?? []).filter((item) => item.status === 'completed').length} icon="bi-patch-check-fill" color="#34d399" />
+                    <StatCard label="Applications" value={(trainingApplications ?? []).length} />
+                    <StatCard label="Applied" value={(trainingApplications ?? []).filter((item) => item.status === 'applied').length} color="#38bdf8" />
+                    <StatCard label="Ongoing" value={(trainingApplications ?? []).filter((item) => item.status === 'ongoing').length} color="#facc15" />
+                    <StatCard label="Completed" value={(trainingApplications ?? []).filter((item) => item.status === 'completed').length} color="#34d399" />
                 </section>
                 <Panel title="Team Training Applications" subtitle="Actual employee application records" action={<select className="sup-pill" value={status} onChange={(event) => setStatus(event.target.value)} style={{ outline: 0 }}><option value="all">All statuses</option><option value="applied">Applied</option><option value="ongoing">Ongoing</option><option value="completed">Completed</option></select>}>
-                    {visible.length === 0 ? <EmptyState icon="bi-mortarboard" title="No training applications found" text="Team applications will appear here once submitted." /> : (
+                    {visible.length === 0 ? <EmptyState title="No training applications found" text="Team applications will appear here once submitted." /> : (
                         <div className="sup-table-wrap">
                             <table className="sup-table"><thead><tr><th>Employee</th><th>Training</th><th>Schedule</th><th>Progress</th><th>Status</th></tr></thead>
                                 <tbody>{visible.map((item) => <tr key={item.id}>
@@ -39,7 +39,6 @@ export default function Index({ trainingApplications, programs }) {
                     </div>
                 </Panel>
             </div>
-            <SupervisorStyles />
         </AppLayout>
     );
 }

@@ -1,0 +1,335 @@
+.emp-analytics-grid .emp-panel {
+    position: relative;
+    overflow: hidden;
+    border-color: rgba(45, 212, 191, 0.28);
+    background: var(--admin-bg-secondary);
+}
+.emp-analytics-grid .emp-panel::before {
+    content: '';
+    position: absolute;
+    top: -80px;
+    right: -45px;
+    width: 180px;
+    height: 180px;
+    border: 1px solid rgba(45, 212, 191, 0.13);
+    border-radius: 50%;
+    box-shadow: none;
+    pointer-events: none;
+}
+.emp-analytics-grid .emp-panel-head,
+.emp-analytics-grid .emp-signal-chart,
+.emp-analytics-grid .emp-ranking-chart {
+    position: relative;
+    z-index: 1;
+}
+.emp-signal-chart {
+    display: grid;
+    grid-template-columns: 168px 1fr;
+    align-items: center;
+    gap: 1.2rem;
+    min-height: 190px;
+}
+.emp-signal-ring {
+    position: relative;
+    width: 168px;
+    height: 168px;
+    filter: none;
+}
+.emp-signal-ring svg {
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+}
+.emp-ring-track,
+.emp-ring-value {
+    fill: none;
+    stroke-width: 8;
+}
+.emp-ring-track {
+    stroke: rgba(148, 163, 184, 0.12);
+}
+.emp-ring-value {
+    stroke: var(--admin-accent);
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.6s ease;
+}
+.emp-signal-ring::before {
+    content: '';
+    position: absolute;
+    inset: 18px;
+    border: 1px dashed rgba(94, 234, 212, 0.18);
+    border-radius: 50%;
+}
+.emp-ring-label {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+}
+.emp-ring-label strong {
+    color: var(--admin-accent);
+    font-size: 1.7rem;
+    letter-spacing: -0.05em;
+    text-shadow: none;
+}
+.emp-ring-label span {
+    color: var(--admin-text-muted);
+    font-size: 0.61rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+}
+.emp-signal-copy {
+    display: grid;
+    gap: 0.8rem;
+}
+.emp-signal-copy > div {
+    display: grid;
+    gap: 0.15rem;
+}
+.emp-signal-copy span {
+    color: var(--admin-text-muted);
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+.emp-signal-copy strong {
+    color: var(--admin-text-primary);
+    font-size: 0.78rem;
+    line-height: 1.45;
+}
+.emp-ranking-chart {
+    display: grid;
+    gap: 1rem;
+    min-height: 190px;
+    align-content: center;
+}
+.emp-ranking-item {
+    display: grid;
+    gap: 0.38rem;
+}
+.emp-ranking-label {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.8rem;
+    color: var(--admin-text-secondary);
+    font-size: 0.72rem;
+}
+.emp-ranking-label b {
+    color: var(--admin-accent);
+    font-size: 0.64rem;
+}
+.emp-ranking-label strong {
+    color: var(--admin-warning);
+    font-size: 0.7rem;
+}
+.emp-ranking-track {
+    height: 9px;
+    overflow: hidden;
+    border: 1px solid rgba(45, 212, 191, 0.13);
+    border-radius: var(--admin-radius);
+    background: var(--admin-bg-tertiary);
+}
+.emp-ranking-track span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--admin-bg-secondary);
+    box-shadow: none;
+    transition: width 0.6s ease;
+}
+.emp-ranking-item small {
+    overflow: hidden;
+    color: var(--admin-text-muted);
+    font-size: 0.65rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.sup-analytics-grid {
+    align-items: stretch;
+}
+.sup-analytics-grid > .sup-panel,
+.sup-analytics-watchlist + * {
+    min-width: 0;
+}
+.sup-analytics-overview {
+    display: grid;
+    grid-template-columns: 150px 1fr;
+    align-items: center;
+    gap: 1rem;
+    min-height: 164px;
+}
+.sup-signal-ring {
+    position: relative;
+    width: 150px;
+    height: 150px;
+    filter: none;
+}
+.sup-signal-ring svg {
+    width: 100%;
+    height: 100%;
+}
+.sup-signal-ring circle:last-child {
+    filter: none;
+}
+.sup-signal-ring-label {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    align-content: center;
+}
+.sup-signal-ring-label strong {
+    color: var(--admin-accent);
+    font-size: 1.35rem;
+    letter-spacing: -0.04em;
+}
+.sup-signal-ring-label span {
+    margin-top: 0.1rem;
+    color: var(--admin-text-muted);
+    font-size: 0.6rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+.sup-analytics-metrics {
+    display: grid;
+    gap: 0.55rem;
+}
+.sup-analytics-metrics > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.8rem;
+    padding: 0.65rem 0.7rem;
+    border: 1px solid rgba(56, 189, 248, 0.14);
+    border-radius: var(--admin-radius);
+    background: var(--admin-bg-secondary);
+}
+.sup-analytics-metrics span,
+.sup-analytics-watch-grid span {
+    color: var(--admin-text-muted);
+    font-size: 0.63rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+.sup-analytics-metrics strong {
+    color: var(--admin-accent);
+    font-size: 0.9rem;
+}
+.sup-analytics-metrics strong.is-warning {
+    color: var(--admin-warning);
+}
+.sup-recommendation-chart {
+    display: grid;
+    gap: 0.85rem;
+    padding-top: 0.2rem;
+}
+.sup-recommendation-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 90px;
+    align-items: center;
+    gap: 0.65rem;
+}
+.sup-recommendation-copy {
+    display: grid;
+    gap: 0.25rem;
+    min-width: 0;
+}
+.sup-recommendation-copy strong {
+    overflow: hidden;
+    color: var(--admin-text-primary);
+    font-size: 0.72rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.sup-recommendation-copy span {
+    overflow: hidden;
+    color: var(--admin-text-muted);
+    font-size: 0.63rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.sup-recommendation-track {
+    grid-column: 1 / -1;
+    height: 7px;
+    overflow: hidden;
+    border-radius: var(--admin-radius);
+    background: rgba(148, 163, 184, 0.12);
+}
+.sup-recommendation-track i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--admin-bg-secondary);
+    box-shadow: none;
+}
+.sup-recommendation-score {
+    color: var(--admin-accent);
+    font-size: 0.72rem;
+    text-align: right;
+}
+.sup-analytics-watchlist {
+    display: grid;
+    gap: 0.7rem;
+}
+.sup-analytics-watch-item {
+    padding: 0.85rem 0.9rem;
+    border: 1px solid rgba(56, 189, 248, 0.14);
+    border-radius: var(--admin-radius);
+    background: var(--admin-bg-secondary);
+}
+.sup-analytics-watch-grid {
+    display: grid;
+    grid-template-columns: 1.1fr 1.35fr 0.45fr;
+    gap: 0.7rem;
+    margin-top: 0.75rem;
+}
+.sup-analytics-watch-grid > div {
+    display: grid;
+    gap: 0.24rem;
+    min-width: 0;
+}
+.sup-analytics-watch-grid strong {
+    overflow: hidden;
+    color: var(--admin-text-secondary);
+    font-size: 0.7rem;
+    line-height: 1.4;
+    text-overflow: ellipsis;
+}
+.sup-analytics-watch-score {
+    color: #67e8f9 !important;
+    font-size: 0.9rem !important;
+}
+.emp-analytics-grid .emp-panel::before {
+    display: none;
+}
+.emp-ring-label strong,
+.sup-signal-ring-label strong {
+    color: var(--admin-text-primary);
+}
+.emp-ranking-label,
+.sup-recommendation-copy strong {
+    font-size: 0.8125rem;
+}
+.emp-ranking-track span,
+.sup-recommendation-track i {
+    background: var(--admin-accent);
+}
+.sup-analytics-watch-grid strong {
+    color: var(--admin-text-primary);
+}
+@media (max-width: 700px) {
+    .emp-signal-chart,
+    .sup-analytics-overview {
+        grid-template-columns: minmax(0, 1fr);
+        justify-items: center;
+    }
+    .emp-signal-copy,
+    .sup-analytics-metrics {
+        width: 100%;
+    }
+    .sup-analytics-watch-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

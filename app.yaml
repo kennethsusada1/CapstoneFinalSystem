@@ -1,9 +1,10 @@
 kind: wasmer.io/App.v0
-name: capstoneproject2026-test
+name: lnd-davsur
 app_id: da_R8EIJtNUa7eQ
 owner: kikoy12345amaba
 package: .
 env:
+  APP_URL: 'https://lnd-davsur.wasmer.app'
   PHPIX_PHP_THREADS: '4'
   LNA_DEMO_MODE: 'true'
   DB_CONNECTION: 'mysql'
@@ -24,7 +25,7 @@ annotations:
     php_public_dir: public
     phpix: true
     commands:
-      after_deploy: php artisan migrate --force --seed
+      after_deploy: php artisan app:prepare-deployment
       build: composer run-script post-update-cmd
       install: composer install --optimize-autoloader --ignore-platform-reqs --no-scripts --no-interaction
       start: php -S 0.0.0.0:8080 -t public

@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\LearningActionPlan;
 use App\Models\LearningNeedsAnalysis;
 use App\Models\TrainingApplication;
-use App\Services\LnaAnalyticsService;
+use App\Services\EmployeeTrainingRecommendations;
 use Carbon\CarbonPeriod;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -15,14 +15,6 @@ use Inertia\Response;
 
 class EmployeeDashboardController extends Controller
 {
-    /**
-     * @return array<string, mixed>
-     */
-    protected function recommendationProfile(LearningNeedsAnalysis $entry): array
-    {
-        return app(LnaAnalyticsService::class)->recommendation($entry);
-    }
-
     /**
      * @param  Collection<int, array<string, mixed>>  $recommendations
      * @param  Collection<int, TrainingApplication>  $trainings
@@ -40,7 +32,7 @@ class EmployeeDashboardController extends Controller
                 continue;
             }
 
-            $matchedTraining = $trainings->first(fn (TrainingApplication $training) => $training->training_title === $trainingTitle);
+            $matchedTraining = $trainings->firstWhere('id', $recommendation['application_id']);
 
             if (! $matchedTraining) {
                 $availableRecommendationCount++;
@@ -48,7 +40,12 @@ class EmployeeDashboardController extends Controller
                 continue;
             }
 
-            if ($matchedTraining->status === 'applied') {
+            if ($matchedTraining->secretariat_status === 'returned') {
+                $items->push([
+                    'title' => 'Training Application Returned',
+                    'message' => $matchedTraining->process_remarks ?: 'Review the Secretariat remarks and resubmit your training application.',
+                ]);
+            } elseif ($matchedTraining->status === 'applied') {
                 $items->push([
                     'title' => 'Application Recorded',
                     'message' => "{$matchedTraining->training_title} is already in your submitted training applications.",
@@ -57,11 +54,11 @@ class EmployeeDashboardController extends Controller
         }
 
         if ($availableRecommendationCount > 0) {
-            $assessmentLabel = $availableRecommendationCount === 1 ? 'assessment has' : 'assessments have';
+            $trainingLabel = $availableRecommendationCount === 1 ? 'training recommendation is' : 'training recommendations are';
 
             $items->push([
                 'title' => 'Training Recommendations Available',
-                'message' => "{$availableRecommendationCount} supervisor-reviewed LNA {$assessmentLabel} training recommendations ready. Review your options and choose the training that best fits your development needs.",
+                'message' => "{$availableRecommendationCount} {$trainingLabel} ready from your reviewed LNA assessments. Open an assessment recommendation to apply.",
             ]);
         }
 
@@ -97,14 +94,8 @@ class EmployeeDashboardController extends Controller
             ->latest()
             ->get();
         $lapEntries = LearningActionPlan::query()->where('user_id', $user->id)->latest()->get();
-        $recommendations = $lnaEntries
-            ->filter(fn (LearningNeedsAnalysis $entry): bool => $entry->status === 'reviewed'
-                && $entry->analytics_generated_at !== null
-                && $entry->prescriptive_skills_gap !== null
-                && $entry->predictive_training_recommendation !== null)
-            ->map(fn (LearningNeedsAnalysis $item) => $this->recommendationProfile($item))
-            ->unique(fn (array $item) => $item['focus_area'].'|'.($item['predictive_training_recommendation'] ?? ''))
-            ->values();
+        $recommendations = app(EmployeeTrainingRecommendations::class)->forEntries($lnaEntries, $trainings);
+        $topRecommendation = app(EmployeeTrainingRecommendations::class)->forLatestReview($lnaEntries, $trainings);
 
         $completedByMonth = $trainings
             ->filter(fn (TrainingApplication $item) => $item->completed_on !== null)
@@ -114,7 +105,7 @@ class EmployeeDashboardController extends Controller
             'stats' => [
                 'lnaSubmitted' => $lnaEntries->count(),
                 'skillsGapCount' => $recommendations->count(),
-                'recommendedTrainings' => $recommendations->count(),
+                'recommendedTrainings' => $topRecommendation->count(),
                 'trainingApplied' => $trainings->count(),
                 'trainingAttended' => $trainings->where('is_attended', true)->count(),
                 'lapCompleted' => $lapEntries->where('status', 'completed')->count(),
@@ -147,7 +138,7 @@ class EmployeeDashboardController extends Controller
                     ['label' => 'Completed', 'value' => $trainings->where('status', 'completed')->count(), 'color' => '#34d399'],
                 ],
             ],
-            'recommendations' => $recommendations,
+            'recommendations' => $topRecommendation,
             'recentTrainings' => $trainings->take(6)->map(fn (TrainingApplication $item) => [
                 'id' => $item->id,
                 'training_title' => $item->training_title,

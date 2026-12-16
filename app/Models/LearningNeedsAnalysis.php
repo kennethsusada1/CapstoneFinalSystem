@@ -30,6 +30,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $prescriptive_skills_gap
  * @property string|null $predictive_training_recommendation
  * @property bool|null $training_needed
+ * @property array<string, mixed>|null $competency_assessment
  * @property float|null $training_need_probability
  * @property string|null $analytics_model_version
  * @property string $proposed_intervention
@@ -63,6 +64,7 @@ use Illuminate\Support\Carbon;
     'competency_gap',
     'prescriptive_skills_gap',
     'predictive_training_recommendation',
+    'competency_assessment',
     'training_needed',
     'training_need_probability',
     'analytics_model_version',
@@ -83,6 +85,7 @@ class LearningNeedsAnalysis extends Model
             'submitted_on' => 'date',
             'reviewed_at' => 'datetime',
             'analytics_generated_at' => 'datetime',
+            'competency_assessment' => 'array',
             'training_needed' => 'boolean',
             'training_need_probability' => 'decimal:4',
             'core_functions' => 'array',

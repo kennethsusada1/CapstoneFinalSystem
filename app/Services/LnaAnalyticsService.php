@@ -34,7 +34,6 @@ class LnaAnalyticsService
 
         $entry->loadMissing('user.employeeRecord');
         $employeeRatings = collect($entry->skill_assessments ?? []);
-        $supervisorRatings = collect($entry->supervisor_skill_assessments ?? []);
         $fallback = $this->staticFallback->generate($entry);
         $employeeRecord = $entry->user->employeeRecord;
         $asOf = $entry->submitted_on ?? $entry->created_at ?? now();
@@ -60,22 +59,17 @@ class LnaAnalyticsService
             ? null
             : max(0, $employeeRecord->hire_date->diffInYears($asOf));
         $recommendationCatalog = $model['recommendation_catalog'] ?? [];
-        $threshold = (float) ($model['feature_schema']['threshold'] ?? 0.5);
 
-        $predictions = $employeeRatings
-            ->map(function (mixed $employeeRating, string $skill) use ($model, $supervisorRatings, $trainingCount, $recommendationCatalog, $threshold, $fallback, $employeeRecord, $ipcrRating, $yearsOfService): ?array {
-                $employeeScore = $this->rating($employeeRating);
-
-                if ($employeeScore === null) {
-                    return null;
-                }
-
-                $supervisorScore = $this->rating($supervisorRatings->get($skill));
-                $supervisorScore ??= $employeeScore;
+        $assessment = CompetencyScale::assess($entry);
+        $predictions = collect($assessment['skills'])
+            ->map(function (array $assessed) use ($model, $employeeRatings, $trainingCount, $recommendationCatalog, $fallback, $employeeRecord, $ipcrRating, $yearsOfService): array {
+                $skill = $assessed['competency_name'];
+                $employeeScore = $this->rating($employeeRatings->get($skill)) ?? $assessed['score'];
+                $supervisorScore = $assessed['score'];
                 $catalog = $recommendationCatalog[strtolower(trim($skill))] ?? [];
                 $requiredLevel = (float) ($catalog['required_level'] ?? 3);
                 $skillGap = max(0, $requiredLevel - $supervisorScore);
-                $probability = $this->predict($model, [
+                $inputs = [
                     'employee_assessment' => $employeeScore,
                     'required_level' => $requiredLevel,
                     'ipcr_rating' => $ipcrRating,
@@ -86,10 +80,11 @@ class LnaAnalyticsService
                     'education_level' => (string) ($employeeRecord->education_level ?? ''),
                     'employment_status' => (string) ($employeeRecord->employment_status ?? ''),
                     'competency_category' => (string) ($catalog['competency_category'] ?? ''),
-                ]);
+                ];
+                $probability = $this->predict($model, $inputs);
                 $trainingTitle = (string) ($catalog['training_title'] ?? $fallback['predictive_training_recommendation']);
                 $category = (string) ($catalog['competency_category'] ?? 'LNA skill development');
-                $priority = $probability >= 0.75 ? 'high' : ($probability >= $threshold ? 'medium' : 'low');
+                $priority = $assessed['priority'];
                 $trainingMetadata = $this->trainingMetadata($trainingTitle);
 
                 return [
@@ -97,46 +92,44 @@ class LnaAnalyticsService
                     'competency_category' => $category,
                     'probability' => round($probability, 4),
                     'priority' => $priority,
+                    'requires_training' => $assessed['requires_training'],
+                    'assessed_score' => $assessed['score'],
+                    '_assessment' => [...$assessed, 'predicted_training_need_level' => $this->predictTrainingNeed($model, $inputs)],
                     'training_title' => $trainingTitle,
                     'training_type' => $trainingMetadata['training_type'],
                     'provider' => $trainingMetadata['provider'],
                     'recommendation_text' => sprintf(
-                        '%s has a predicted training-need probability of %.1f%% with an assessed competency gap of %.1f.',
-                        $skill,
-                        $probability * 100,
-                        $skillGap,
+                        '%s: %s competency (%d-%d%%), score %.2f; %s need for training. Model training-need probability: %.1f%%.',
+                        $skill, $assessed['competency_level'], $assessed['percentage_min'], $assessed['percentage_max'],
+                        $assessed['score'], $assessed['training_need_level'], $probability * 100,
                     ),
                     'skill_gap' => round($skillGap, 2),
                 ];
             })
             ->filter()
-            ->sortByDesc('probability')
+            ->sort(fn (array $a, array $b): int => ($a['assessed_score'] <=> $b['assessed_score']) ?: ($b['probability'] <=> $a['probability']))
             ->values();
 
         if ($predictions->isEmpty()) {
             return $this->fallbackAnalytics($entry);
         }
 
+        $assessment['skills'] = $predictions->pluck('_assessment')->all();
         $overallProbability = (float) $predictions->max('probability');
         $recommendations = $predictions
-            ->filter(fn (array $prediction): bool => $prediction['probability'] >= $threshold)
+            ->filter(fn (array $prediction): bool => $prediction['requires_training'])
             ->take(5)
             ->values()
             ->map(function (array $prediction, int $index): array {
-                unset($prediction['skill_gap']);
+                unset($prediction['skill_gap'], $prediction['requires_training'], $prediction['assessed_score'], $prediction['_assessment']);
                 $prediction['rank'] = $index + 1;
 
                 return $prediction;
             })
             ->all();
-        $trainingNeeded = $overallProbability >= $threshold;
+        $trainingNeeded = $assessment['training_needed'];
         $topRecommendation = $recommendations[0] ?? null;
-        $assessedGaps = $employeeRatings
-            ->filter(fn (mixed $rating): bool => ($score = $this->rating($rating)) !== null && $score < 3)
-            ->keys()
-            ->merge($supervisorRatings
-                ->filter(fn (mixed $rating): bool => ($score = $this->rating($rating)) !== null && $score < 3)
-                ->keys());
+        $assessedGaps = collect($assessment['skills'])->where('requires_training', true)->pluck('competency_name');
         $gapSummary = collect($recommendations)
             ->pluck('competency_name')
             ->merge($assessedGaps)
@@ -156,6 +149,7 @@ class LnaAnalyticsService
             'training_needed' => $trainingNeeded,
             'training_need_probability' => round($overallProbability, 4),
             'analytics_model_version' => (string) ($model['model_version'] ?? 'lna-logistic-unknown'),
+            'competency_assessment' => $assessment,
             'recommendations' => $recommendations,
         ];
     }
@@ -166,6 +160,7 @@ class LnaAnalyticsService
     public function recommendation(LearningNeedsAnalysis $entry): array
     {
         $entry->loadMissing('recommendations');
+        $competencyAssessment = $entry->competency_assessment ?? CompetencyScale::assess($entry);
         $recommendations = $entry->recommendations
             ->sortBy('rank')
             ->values();
@@ -186,7 +181,9 @@ class LnaAnalyticsService
                         : 'A recommendation is unavailable because the reviewed assessment does not contain enough ratings.',
                     'training_needed' => $entry->training_needed,
                     'confidence_score' => null,
+                    'training_need_probability' => null,
                     'model_version' => $entry->analytics_model_version,
+                    'competency_assessment' => $competencyAssessment,
                     'ranked_recommendations' => [],
                 ];
             }
@@ -197,26 +194,50 @@ class LnaAnalyticsService
                 ...$fallbackRecommendation,
                 'training_needed' => $entry->training_needed,
                 'confidence_score' => $entry->training_need_probability,
+                'training_need_probability' => $entry->training_need_probability === null ? null : (float) $entry->training_need_probability,
                 'model_version' => $entry->analytics_model_version,
+                'competency_assessment' => $competencyAssessment,
                 'ranked_recommendations' => [],
             ];
         }
 
         $top = $recommendations->first();
+        $courseRecommendations = $recommendations->where('training_title', $top->training_title);
+        $courseProbability = (float) $courseRecommendations->max('probability');
+        $courseSkills = $courseRecommendations->pluck('competency_name');
+        $skills = collect($competencyAssessment['skills'] ?? [])->whereIn('competency_name', $courseSkills)->values();
+        $worst = $skills->sortBy('score')->first();
+
+        if ($worst !== null) {
+            $competencyAssessment = [
+                ...$competencyAssessment,
+                'skills' => $skills->all(),
+                'rated_skills' => $skills->count(),
+                'counts' => collect(['high', 'moderate', 'low', 'minimal'])->mapWithKeys(fn ($level): array => [$level => $skills->where('training_need_level', $level)->count()])->all(),
+                'training_need_level' => $worst['training_need_level'],
+                'competency_level' => $worst['competency_level'],
+                'percentage_min' => $worst['percentage_min'],
+                'percentage_max' => $worst['percentage_max'],
+                'training_needed' => $worst['requires_training'],
+                'priority' => $worst['priority'],
+            ];
+        }
 
         return [
             'lna_id' => $entry->id,
             'focus_area' => $entry->focus_area,
             'priority_level' => $entry->priority_level,
-            'prescriptive_skills_gap' => $entry->prescriptive_skills_gap,
+            'prescriptive_skills_gap' => $courseSkills->unique()->implode(', '),
             'predictive_training_recommendation' => $top->training_title,
             'training_type' => $top->training_type,
             'provider' => $top->provider,
             'track' => $top->competency_category ?: 'LNA skill development',
             'rationale' => $top->recommendation_text,
             'training_needed' => (bool) $entry->training_needed,
-            'confidence_score' => (float) ($entry->training_need_probability ?? $top->probability),
+            'confidence_score' => $courseProbability,
+            'training_need_probability' => $courseProbability,
             'model_version' => $entry->analytics_model_version,
+            'competency_assessment' => $competencyAssessment,
             'ranked_recommendations' => $recommendations->map(fn ($item): array => [
                 'rank' => $item->rank,
                 'competency_name' => $item->competency_name,
@@ -270,9 +291,17 @@ class LnaAnalyticsService
                 return null;
             }
 
+            if (($decoded['target_definition']['version'] ?? null) !== CompetencyScale::definition()['version']
+                || ! isset($decoded['competency_classification']['classes'])
+                || count(array_intersect(['high', 'moderate', 'low', 'minimal'], $decoded['competency_classification']['classes'])) !== 4) {
+                Log::warning('The LNA artifact does not implement the active four-band competency rubric.');
+
+                return null;
+            }
+
             $schema = $decoded['feature_schema'] ?? [];
             $featureNames = is_array($schema['feature_names'] ?? null) ? $schema['feature_names'] : [];
-            $leakedFeatures = array_intersect(['supervisor_assessment', 'skill_gap'], $featureNames);
+            $leakedFeatures = array_intersect(['supervisor_assessment', 'skill_gap', 'training_needed', 'training_need_level', 'competency_level', 'competency_percentage_min', 'competency_percentage_max'], $featureNames);
             $validationMetrics = $decoded['validation']['metrics'] ?? [];
             $validationRows = (int) ($validationMetrics['rows'] ?? 0);
             $rocAuc = is_numeric($validationMetrics['roc_auc'] ?? null) ? (float) $validationMetrics['roc_auc'] : null;
@@ -305,34 +334,59 @@ class LnaAnalyticsService
      * @param  array<string, mixed>  $model
      * @param  array<string, mixed>  $inputs
      */
-    private function predict(array $model, array $inputs): float
+    private function featureVector(array $schema, array $inputs): array
     {
-        $schema = $model['feature_schema'] ?? [];
-        $featureNames = $schema['feature_names'] ?? [];
-        $weights = $schema['weights'] ?? [];
-        $score = (float) ($schema['intercept'] ?? 0);
-
-        foreach ($featureNames as $index => $featureName) {
+        $values = [];
+        foreach ($schema['feature_names'] ?? [] as $featureName) {
+            $value = 0.0;
             if (in_array($featureName, $schema['numeric_features'] ?? [], true)) {
                 $mean = (float) ($schema['numeric_means'][$featureName] ?? 0);
                 $scale = (float) ($schema['numeric_scales'][$featureName] ?? 1);
-                $value = $this->numeric($inputs[$featureName] ?? null) ?? $mean;
-                $featureValue = ($value - $mean) / ($scale ?: 1);
+                $value = (($this->numeric($inputs[$featureName] ?? null) ?? $mean) - $mean) / ($scale ?: 1);
             } else {
-                $featureValue = 0.0;
                 foreach ($schema['categorical_features'] ?? [] as $field) {
                     $prefix = $field.'=';
                     if (str_starts_with($featureName, $prefix)) {
-                        $featureValue = trim((string) ($inputs[$field] ?? '')) === substr($featureName, strlen($prefix)) ? 1.0 : 0.0;
+                        $value = trim((string) ($inputs[$field] ?? '')) === substr($featureName, strlen($prefix)) ? 1.0 : 0.0;
                         break;
                     }
                 }
             }
+            $values[] = $value;
+        }
 
-            $score += $featureValue * (float) ($weights[$index] ?? 0);
+        return $values;
+    }
+
+    private function predict(array $model, array $inputs): float
+    {
+        $schema = $model['feature_schema'] ?? [];
+        $score = (float) ($schema['intercept'] ?? 0);
+        foreach ($this->featureVector($schema, $inputs) as $index => $value) {
+            $score += $value * (float) ($schema['weights'][$index] ?? 0);
         }
 
         return 1 / (1 + exp(-max(-35, min(35, $score))));
+    }
+
+    private function predictTrainingNeed(array $model, array $inputs): ?string
+    {
+        $classification = $model['competency_classification'] ?? null;
+        if (! is_array($classification)) {
+            return null;
+        }
+        $vector = $this->featureVector($model['feature_schema'], $inputs);
+        $scores = [];
+        foreach ($classification['classes'] as $index => $label) {
+            $score = (float) $classification['intercepts'][$index];
+            foreach ($vector as $column => $value) {
+                $score += $value * (float) $classification['weights'][$index][$column];
+            }
+            $scores[$label] = $score;
+        }
+        arsort($scores);
+
+        return array_key_first($scores);
     }
 
     /**
@@ -342,21 +396,9 @@ class LnaAnalyticsService
     {
         $entry->loadMissing('user.employeeRecord');
         $fallback = $this->staticFallback->generate($entry);
-        $employeeRatings = collect($entry->skill_assessments ?? []);
-        $supervisorRatings = collect($entry->supervisor_skill_assessments ?? []);
-        $validRatings = $employeeRatings->values()->concat($supervisorRatings->values())
-            ->map(fn (mixed $value): ?float => $this->rating($value))
-            ->filter();
-        $gaps = $employeeRatings
-            ->filter(fn (mixed $value): bool => ($rating = $this->rating($value)) !== null && $rating < 3)
-            ->keys()
-            ->merge($supervisorRatings
-                ->filter(fn (mixed $value): bool => ($rating = $this->rating($value)) !== null && $rating < 3)
-                ->keys())
-            ->unique()
-            ->sort()
-            ->values();
-        $trainingNeeded = $validRatings->isEmpty() ? null : $gaps->isNotEmpty();
+        $assessment = CompetencyScale::assess($entry);
+        $gaps = collect($assessment['skills'])->where('requires_training', true)->pluck('competency_name');
+        $trainingNeeded = $assessment['training_needed'];
         $gapSummary = match ($trainingNeeded) {
             true => $gaps->implode(', '),
             false => 'No immediate competency gap identified in reviewed ratings.',
@@ -370,20 +412,15 @@ class LnaAnalyticsService
                 : null,
             'training_needed' => $trainingNeeded,
             'training_need_probability' => null,
-            'analytics_model_version' => 'rule-based-ratings-v1',
+            'analytics_model_version' => CompetencyScale::definition()['version'],
+            'competency_assessment' => $assessment,
             'recommendations' => [],
         ];
     }
 
     private function rating(mixed $value): ?float
     {
-        if ($value === null || $value === 'N/A' || $value === '') {
-            return null;
-        }
-
-        $rating = $this->numeric($value);
-
-        return $rating !== null && $rating >= 1 && $rating <= 4 ? $rating : null;
+        return CompetencyScale::rating($value);
     }
 
     private function numeric(mixed $value): ?float

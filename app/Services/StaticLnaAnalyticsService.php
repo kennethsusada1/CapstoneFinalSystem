@@ -35,15 +35,9 @@ class StaticLnaAnalyticsService
     public function generate(LearningNeedsAnalysis $entry): array
     {
         $profile = $this->profile($entry);
-        $employeeRatings = collect($entry->skill_assessments ?? []);
-        $supervisorRatings = collect($entry->supervisor_skill_assessments ?? []);
 
-        // A skill is flagged as a gap if EITHER the employee OR the supervisor
-        // rated it low (1 or 2). Using merge() would overwrite employee ratings
-        // with supervisor ratings for the same key, so we union the low-rated keys.
-        $lowFromEmployee = $employeeRatings->filter(fn (string $r): bool => in_array($r, ['1', '2'], true))->keys();
-        $lowFromSupervisor = $supervisorRatings->filter(fn (string $r): bool => in_array($r, ['1', '2'], true))->keys();
-        $lowRatedSkills = $lowFromEmployee->merge($lowFromSupervisor)->unique()->sort()->values();
+        $lowRatedSkills = collect(CompetencyScale::assess($entry)['skills'])
+            ->where('requires_training', true)->pluck('competency_name')->sort()->values();
 
         return [
             'prescriptive_skills_gap' => $lowRatedSkills->isEmpty()

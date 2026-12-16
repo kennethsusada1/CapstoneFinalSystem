@@ -1,7 +1,7 @@
 import { useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import AppLayout from '@/layouts/AppLayout';
-import { EmptyState, Initials, PageHero, Panel, SecretariatStyles, StatCard, StatusPill } from '../Shared';
+import { EmptyState, PageHero, Panel, StatCard, StatusPill } from '../Shared';
 
 const toneFor = (status) => status === 'processed' ? 'success' : status === 'returned' ? 'danger' : 'warning';
 
@@ -50,7 +50,7 @@ function ProcessForm({ application, programs }) {
                 {form.errors.process_remarks && <span className="sec-error">{form.errors.process_remarks}</span>}
             </div>
             <div className="sec-field full">
-                <button className="sec-button" disabled={form.processing}><i className="bi bi-check2-square" />{form.processing ? 'Saving...' : 'Save processing result'}</button>
+                <button className="sec-button" disabled={form.processing}>{form.processing ? 'Saving...' : 'Save processing result'}</button>
             </div>
         </form>
     );
@@ -77,18 +77,18 @@ export default function Index({ applications, programs }) {
     return (
         <AppLayout title="Training Applications" description="Secretariat / Application Processing">
             <div className="sec-page">
-                <PageHero kicker="APPLICATION INBOX" title="Receive, validate, and process employee requests." description="Confirm the supervisor-reviewed LNA basis, record Secretariat remarks, then move processed requests into Learning and Development Plan preparation for HRDC." href="/secretariat/ld-plans" action="Prepare L&D Plans" icon="bi-journal-plus" />
-                {props?.flash?.success && <div className="sec-success"><i className="bi bi-check-circle-fill" />{props.flash.success}</div>}
+                <PageHero kicker="APPLICATION INBOX" title="Training applications" description="Confirm the supervisor-reviewed LNA basis, record Secretariat remarks, then move processed requests into Learning and Development Plan preparation for HRDC." href="/secretariat/ld-plans" action="Prepare L&D Plans" />
+                {props?.flash?.success && <div className="sec-success">{props.flash.success}</div>}
                 <section className="sec-stats">
-                    <StatCard label="All Requests" value={(applications ?? []).length} icon="bi-files" />
-                    <StatCard label="Pending Processing" value={(applications ?? []).filter((item) => item.secretariat_status === 'pending').length} icon="bi-hourglass" color="#facc15" />
-                    <StatCard label="Processed" value={(applications ?? []).filter((item) => item.secretariat_status === 'processed').length} icon="bi-check-circle" color="#38bdf8" />
-                    <StatCard label="With L&D Plan" value={(applications ?? []).filter((item) => item.has_ld_plan).length} icon="bi-journal-check" color="#34d399" />
+                    <StatCard label="All Requests" value={(applications ?? []).length} />
+                    <StatCard label="Pending Processing" value={(applications ?? []).filter((item) => item.secretariat_status === 'pending').length} color="#facc15" />
+                    <StatCard label="Processed" value={(applications ?? []).filter((item) => item.secretariat_status === 'processed').length} color="#38bdf8" />
+                    <StatCard label="With L&D Plan" value={(applications ?? []).filter((item) => item.has_ld_plan).length} color="#34d399" />
                 </section>
                 <Panel
                     title={activeQueue === 'pending' ? 'For Review' : 'Reviewed Employee Requests'}
                     subtitle={activeQueue === 'pending' ? 'Employee requests waiting for Secretariat processing' : 'Processed and returned employee requests'}
-                    action={<div className="sec-search"><i className="bi bi-search sec-muted" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search employee or training" /></div>}
+                    action={<div className="sec-search"><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search employee or training" /></div>}
                 >
                     <div className="sec-queue-tabs" role="tablist" aria-label="Employee request queues">
                         <button
@@ -98,7 +98,7 @@ export default function Index({ applications, programs }) {
                             className={activeQueue === 'pending' ? 'is-active' : ''}
                             onClick={() => changeQueue('pending')}
                         >
-                            <i className="bi bi-inbox-fill" />
+
                             <span>For Review</span>
                             <strong>{pendingApplications.length}</strong>
                         </button>
@@ -109,7 +109,7 @@ export default function Index({ applications, programs }) {
                             className={activeQueue === 'reviewed' ? 'is-active' : ''}
                             onClick={() => changeQueue('reviewed')}
                         >
-                            <i className="bi bi-check2-circle" />
+
                             <span>Reviewed</span>
                             <strong>{reviewedApplications.length}</strong>
                         </button>
@@ -124,17 +124,17 @@ export default function Index({ applications, programs }) {
                         )}
                         {visible.map((item) => (
                             <article className="sec-item" key={item.id}>
-                                <button type="button" onClick={() => setExpanded(expanded === item.id ? null : item.id)} style={{ width: '100%', padding: 0, border: 0, background: 'transparent', textAlign: 'left', cursor: 'pointer' }}>
+                                <button type="button" onClick={() => setExpanded(expanded === item.id ? null : item.id)} style={{ width: '100%', padding: 0, border: 0, background: 'transparent', textAlign: 'left', cursor: 'pointer' }} aria-expanded={expanded === item.id}>
                                     <div className="sec-row">
                                         <div style={{ display: 'flex', alignItems: 'center', gap: '.65rem' }}>
-                                            <Initials name={item.employee_name} />
+
                                             <div><div className="sec-title">{item.employee_name}</div><div className="sec-muted">{item.employee_id} · {item.office || 'Office unassigned'}</div></div>
                                         </div>
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: '.55rem' }}><StatusPill tone={toneFor(item.secretariat_status)}>{item.secretariat_status}</StatusPill><i className={`bi bi-chevron-${expanded === item.id ? 'up' : 'down'} sec-muted`} /></div>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '.55rem' }}><StatusPill tone={toneFor(item.secretariat_status)}>{item.secretariat_status}</StatusPill></div>
                                     </div>
                                     <div className="sec-title" style={{ marginTop: '.65rem' }}>{item.training_title}</div>
                                     <div className="sec-muted" style={{ marginTop: '.2rem' }}>{item.training_type} · {item.provider || 'Provider not specified'}</div>
-                                </button>
+                                <span className="disclosure-label">{expanded === item.id ? 'Hide details' : 'Show details'}</span></button>
                                 {expanded === item.id && (
                                     <>
                                         <div className="sec-item" style={{ marginTop: '.7rem', background: 'rgba(56,189,248,.04)' }}>
@@ -151,16 +151,7 @@ export default function Index({ applications, programs }) {
                     </div>
                 </Panel>
             </div>
-            <style>{`
-                .sec-queue-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: .85rem; border: 1px solid var(--admin-border); border-radius: 12px; overflow: hidden; background: rgba(245,158,11,.025); }
-                .sec-queue-tabs button { display: flex; align-items: center; justify-content: center; gap: .45rem; padding: .72rem .8rem; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--admin-text-muted); font-size: .7rem; font-weight: 750; cursor: pointer; }
-                .sec-queue-tabs button:hover { color: var(--admin-text-primary); background: rgba(245,158,11,.05); }
-                .sec-queue-tabs button.is-active { border-bottom-color: #f59e0b; color: #fcd34d; background: rgba(245,158,11,.08); }
-                .sec-queue-tabs button strong { display: grid; min-width: 23px; height: 21px; padding: 0 .3rem; place-items: center; border-radius: 999px; background: rgba(148,163,184,.13); color: inherit; font-size: .62rem; }
-                .sec-queue-tabs button.is-active strong { background: rgba(245,158,11,.15); }
-                @media (max-width: 700px) { .sec-queue-tabs { width: 100%; } }
-            `}</style>
-            <SecretariatStyles />
+
         </AppLayout>
     );
 }

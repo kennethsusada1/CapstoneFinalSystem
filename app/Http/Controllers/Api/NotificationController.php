@@ -7,6 +7,7 @@ use App\Models\LearningDevelopmentPlan;
 use App\Models\LearningNeedsAnalysis;
 use App\Models\TrainingApplication;
 use App\Models\User;
+use App\Services\EmployeeTrainingRecommendations;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -218,7 +219,7 @@ class NotificationController extends Controller
     {
         $notifications = collect();
         $lnaEntries = LearningNeedsAnalysis::query()
-            ->with('trainingApplications')
+            ->with('recommendations')
             ->where('user_id', $employee->id)
             ->latest()
             ->get();
@@ -247,75 +248,80 @@ class NotificationController extends Controller
             }
         }
 
-        $readyEntries = $lnaEntries->filter(fn (LearningNeedsAnalysis $entry): bool => $entry->status === 'reviewed'
-            && $entry->trainingApplications->isEmpty());
+        $applications = TrainingApplication::query()
+            ->with('learningDevelopmentPlan')
+            ->where('user_id', $employee->id)
+            ->latest()
+            ->get();
+        $readyRecommendations = app(EmployeeTrainingRecommendations::class)->forEntries($lnaEntries, $applications)
+            ->where('has_application', false);
 
-        if ($readyEntries->isNotEmpty()) {
-            $latestReadyEntry = $readyEntries->first();
-            $count = $readyEntries->count();
-            $assessmentLabel = $count === 1 ? 'assessment has' : 'assessments have';
+        if ($readyRecommendations->isNotEmpty()) {
+            $latestReadyEntry = $lnaEntries->firstWhere('id', $readyRecommendations->first()['lna_id']);
+            $count = $readyRecommendations->count();
+            $trainingLabel = $count === 1 ? 'training recommendation is' : 'training recommendations are';
 
             $notifications->push($this->notification(
                 700000 + $latestReadyEntry->id,
                 'lna.reviewed',
                 'success',
                 'Training Recommendations Available',
-                "{$count} supervisor-reviewed LNA {$assessmentLabel} training recommendations ready. Review the available options and submit an application when ready.",
+                "{$count} {$trainingLabel} ready from your reviewed LNA assessments. Open an assessment recommendation to apply.",
                 '/employee/recommendations',
                 $latestReadyEntry->reviewed_at ?? $latestReadyEntry->updated_at,
             ));
         }
 
-        TrainingApplication::query()
-            ->with('learningDevelopmentPlan')
-            ->where('user_id', $employee->id)
-            ->latest()
-            ->get()
-            ->each(function (TrainingApplication $application) use ($notifications) {
-                [$title, $body, $type] = match (true) {
-                    $application->status === 'ongoing' => [
-                        'You Will Undergo Training',
-                        "HRDC approved {$application->training_title}. You will undergo this training; please wait for the Secretariat's schedule and instructions.",
-                        'success',
-                    ],
-                    $application->status === 'rejected' => [
-                        'Training Program Disapproved',
-                        $application->process_remarks
-                            ?: "HRDC disapproved {$application->training_title}. Please review the decision and coordinate with the Secretariat if clarification is needed.",
-                        'error',
-                    ],
-                    $application->secretariat_status === 'returned' => [
-                        'Application Returned',
-                        $application->process_remarks ?: "Secretariat returned {$application->training_title} for clarification.",
-                        'error',
-                    ],
-                    $application->learningDevelopmentPlan?->status === 'submitted' => [
-                        'Proposal Sent to HRDC',
-                        "Secretariat submitted the L&D Plan for {$application->training_title} to HRDC.",
-                        'info',
-                    ],
-                    $application->secretariat_status === 'processed' => [
-                        'Application Processed',
-                        "Secretariat processed {$application->training_title} and is preparing the L&D Plan.",
-                        'info',
-                    ],
-                    default => [
-                        'Application Sent to Secretariat',
-                        "Your {$application->training_title} request is waiting for Secretariat processing.",
-                        'warning',
-                    ],
-                };
+        $applications->each(function (TrainingApplication $application) use ($notifications) {
+            [$title, $body, $type] = match (true) {
+                $application->status === 'completed' => [
+                    'Training Completed',
+                    "You completed {$application->training_title}. Review your Learning Action Plan requirements.",
+                    'success',
+                ],
+                $application->status === 'ongoing' => [
+                    'You Will Undergo Training',
+                    "HRDC approved {$application->training_title}. You will undergo this training; please wait for the Secretariat's schedule and instructions.",
+                    'success',
+                ],
+                $application->status === 'rejected' => [
+                    'Training Program Disapproved',
+                    $application->process_remarks
+                        ?: "HRDC disapproved {$application->training_title}. Please review the decision and coordinate with the Secretariat if clarification is needed.",
+                    'error',
+                ],
+                $application->secretariat_status === 'returned' => [
+                    'Application Returned',
+                    $application->process_remarks ?: "Secretariat returned {$application->training_title} for clarification.",
+                    'error',
+                ],
+                $application->learningDevelopmentPlan?->status === 'submitted' => [
+                    'Proposal Sent to HRDC',
+                    "Secretariat submitted the L&D Plan for {$application->training_title} to HRDC.",
+                    'info',
+                ],
+                $application->secretariat_status === 'processed' => [
+                    'Application Processed',
+                    "Secretariat processed {$application->training_title} and is preparing the L&D Plan.",
+                    'info',
+                ],
+                default => [
+                    'Application Sent to Secretariat',
+                    "Your {$application->training_title} request is waiting for Secretariat processing.",
+                    'warning',
+                ],
+            };
 
-                $notifications->push($this->notification(
-                    800000 + $application->id,
-                    'training_application.status',
-                    $type,
-                    $title,
-                    $body,
-                    "/employee/training-applications/{$application->id}",
-                    $application->updated_at,
-                ));
-            });
+            $notifications->push($this->notification(
+                800000 + $application->id,
+                'training_application.status',
+                $type,
+                $title,
+                $body,
+                "/employee/training-applications/{$application->id}",
+                $application->updated_at,
+            ));
+        });
 
         return $notifications->sortByDesc('timestamp')->take(20)->values();
     }
