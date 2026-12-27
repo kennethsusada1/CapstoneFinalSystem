@@ -40,6 +40,7 @@ Route::get('/activate-account', function (Request $request) {
         'canResetPassword' => Features::enabled(Features::resetPasswords()),
         'status' => $request->session()->get('status'),
         'mode' => 'activate-verify',
+        'token' => $request->query('token', ''),
     ]);
 });
 Route::get('/activate-account/complete', function (Request $request) {
@@ -104,8 +105,8 @@ Route::middleware('auth')->get('/dashboard', function (Request $request) {
     return redirect($target);
 })->name('dashboard');
 
-Route::post('/send/id', [ActivationController::class, 'sendId'])->name('activation.send');
-Route::post('/activate/complete', [ActivationController::class, 'complete'])->name('activation.complete');
+Route::post('/send/id', [ActivationController::class, 'sendId'])->middleware('throttle:10,1')->name('activation.send');
+Route::post('/activate/complete', [ActivationController::class, 'complete'])->middleware('throttle:10,1')->name('activation.complete');
 
 Route::middleware('auth')->prefix('api/notifications')->group(function () {
     Route::get('/', [NotificationController::class, 'index']);
@@ -163,6 +164,7 @@ Route::middleware(['auth', 'audit', 'role:secretariat'])->prefix('secretariat')-
 
 Route::middleware(['auth', 'audit', 'role:hrdc'])->prefix('hrdc')->group(function () {
     Route::get('/', [HrdcPortalController::class, 'dashboard']);
+    Route::get('/training-applications/{trainingApplication}', [HrdcPortalController::class, 'applicationShow']);
     Route::get('/ld-plans', [HrdcPortalController::class, 'plans']);
     Route::get('/ld-plans/{learningDevelopmentPlan}', [HrdcPortalController::class, 'planShow']);
     Route::patch('/ld-plans/{learningDevelopmentPlan}/receive', [HrdcPortalController::class, 'receivePlan']);

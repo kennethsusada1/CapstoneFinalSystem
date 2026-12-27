@@ -42,7 +42,7 @@ class SecretariatPortalController extends Controller
         ]);
     }
 
-    public function applications(): Response
+    public function applications(Request $request): Response
     {
         $applications = TrainingApplication::query()
             ->with(['user', 'learningNeedsAnalysis.reviewer', 'learningDevelopmentPlan'])
@@ -52,6 +52,9 @@ class SecretariatPortalController extends Controller
         return Inertia::render('Secretariat/Applications/Index', [
             'applications' => $this->applicationRows($applications),
             'programs' => $this->programCatalog(),
+            'initialQueue' => $request->query('queue') === 'reviewed' ? 'reviewed' : 'pending',
+            'highlightedApplicationId' => $applications->contains('id', $request->integer('application_id'))
+                ? $request->integer('application_id') : null,
         ]);
     }
 
@@ -262,8 +265,13 @@ class SecretariatPortalController extends Controller
             }
         }
 
-        return back()->with('success', $validated['secretariat_status'] === 'processed'
-            ? 'Training application processed. The Secretariat can now prepare its L&D Plan for HRDC.'
+        $queue = $validated['secretariat_status'] === 'pending' ? 'pending' : 'reviewed';
+
+        return redirect('/secretariat/applications?'.http_build_query([
+            'queue' => $queue,
+            'application_id' => $trainingApplication->id,
+        ]))->with('success', $validated['secretariat_status'] === 'processed'
+            ? 'Training application reviewed and moved to Reviewed. HRDC has been notified. Prepare its L&D Plan for the program decision.'
             : 'Training application processing status updated.');
     }
 

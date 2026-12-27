@@ -7,10 +7,14 @@ use Carbon\CarbonImmutable;
 use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Laravel\Fortify\Contracts\LoginResponse;
+use LogicException;
+use Symfony\Component\HttpClient\HttpClient;
+use Symfony\Component\Mailer\Bridge\Brevo\Transport\BrevoApiTransport;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -29,6 +33,24 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureDefaults();
         $this->configureAuthRedirects();
+        $this->configureMailTransports();
+    }
+
+    protected function configureMailTransports(): void
+    {
+        Mail::extend('brevo', function (array $config): BrevoApiTransport {
+            $key = (string) config('services.brevo.key');
+            if (blank($key)) {
+                throw new LogicException('Brevo email delivery requires BREVO_API_KEY to be configured.');
+            }
+
+            $timeout = (int) ($config['timeout'] ?? 20);
+
+            return new BrevoApiTransport($key, HttpClient::create([
+                'timeout' => $timeout,
+                'max_duration' => $timeout,
+            ]));
+        });
     }
 
     /**

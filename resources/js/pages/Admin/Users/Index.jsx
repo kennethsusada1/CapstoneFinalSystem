@@ -56,6 +56,11 @@ export default function Index({ users, employees, assignableRoles }) {
                 setShowModal(false);
                 manualForm.reset();
             },
+            onError: (errors) => {
+                if (errors.email?.startsWith('The account was created,')) {
+                    setShowModal(false);
+                }
+            },
         });
     };
 
@@ -76,23 +81,10 @@ export default function Index({ users, employees, assignableRoles }) {
         activationForm.post(`/admin/users/${row.id}/resend-activation`);
     };
 
-    const hasExplicitActivationHistory = (row) => {
-        if (!row.activation_sent_at) return false;
-        if (row.employee_source !== 'Manual Admin Entry') return true;
-        if (!row.created_at) return true;
-
-        const createdAt = new Date(row.created_at).getTime();
-        const sentAt = new Date(row.activation_sent_at).getTime();
-
-        if (Number.isNaN(createdAt) || Number.isNaN(sentAt)) return true;
-
-        return Math.abs(sentAt - createdAt) >= 60000;
-    };
-
     const getActivationActionLabel = (row) => {
-        if (row.source === 'employee') return 'Activate';
-
-        return hasExplicitActivationHistory(row) ? 'Resend' : 'Send';
+        if (row.email_verified_at) return 'Activated';
+        if (row.source === 'employee') return 'Create account & email ID';
+        return row.activation_sent_at ? 'Resend activation' : 'Send activation';
     };
 
     const saveRole = (row) => {
@@ -149,6 +141,20 @@ export default function Index({ users, employees, assignableRoles }) {
                 {success && (
                     <div className="sys-success" role="status">
                         {success}
+                    </div>
+                )}
+                {Object.keys(activationForm.errors).length > 0 && (
+                    <div className="auth-alert error" aria-live="polite">
+                        {Object.entries(activationForm.errors).map(
+                            ([field, message]) => (
+                                <p key={field}>{message}</p>
+                            ),
+                        )}
+                    </div>
+                )}
+                {!showModal && manualForm.errors.email && (
+                    <div className="auth-alert error" aria-live="polite">
+                        {manualForm.errors.email}
                     </div>
                 )}
                 {deleteError && (
@@ -374,6 +380,12 @@ export default function Index({ users, employees, assignableRoles }) {
                                                     )}
                                                 <button
                                                     type="button"
+                                                    disabled={
+                                                        Boolean(
+                                                            user.email_verified_at,
+                                                        ) ||
+                                                        activationForm.processing
+                                                    }
                                                     onClick={() => send(user)}
                                                     style={{
                                                         ...buttonStyle,

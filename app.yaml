@@ -7,6 +7,8 @@ env:
   APP_URL: 'https://lnd-davsur.wasmer.app'
   PHPIX_PHP_THREADS: '4'
   LNA_DEMO_MODE: 'true'
+  MAIL_MAILER: 'brevo'
+  MAIL_TIMEOUT: '20'
   DB_CONNECTION: 'mysql'
 capabilities:
   database:

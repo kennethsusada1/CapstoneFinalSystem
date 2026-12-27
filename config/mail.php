@@ -1,5 +1,18 @@
 <?php
 
+$wasmerEmailAvailable = filled(env('SENDMAIL_API_URL')) && filled(env('SENDMAIL_API_TOKEN')) && filled(env('SENDMAIL_API_SENDER'));
+$defaultMailer = env('MAIL_MAILER', $wasmerEmailAvailable ? 'sendmail' : 'log');
+
+// Existing Edge deployments may have inherited Laravel's development log mailer.
+if ($wasmerEmailAvailable && $defaultMailer === 'log') {
+    $defaultMailer = 'sendmail';
+}
+
+$fromAddress = env('MAIL_FROM_ADDRESS');
+if (blank($fromAddress) || $fromAddress === 'hello@example.com') {
+    $fromAddress = env('SENDMAIL_API_SENDER', 'hello@example.com');
+}
+
 return [
 
     /*
@@ -14,7 +27,7 @@ return [
     |
     */
 
-    'default' => env('MAIL_MAILER', 'log'),
+    'default' => $defaultMailer,
 
     /*
     |--------------------------------------------------------------------------
@@ -37,6 +50,11 @@ return [
 
     'mailers' => [
 
+        'brevo' => [
+            'transport' => 'brevo',
+            'timeout' => (int) env('MAIL_TIMEOUT', 20),
+        ],
+
         'smtp' => [
             'transport' => 'smtp',
             'scheme' => env('MAIL_SCHEME'),
@@ -45,7 +63,7 @@ return [
             'port' => env('MAIL_PORT', 2525),
             'username' => env('MAIL_USERNAME'),
             'password' => env('MAIL_PASSWORD'),
-            'timeout' => null,
+            'timeout' => (int) env('MAIL_TIMEOUT', 20),
             'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
         ],
 
@@ -67,7 +85,7 @@ return [
 
         'sendmail' => [
             'transport' => 'sendmail',
-            'path' => env('MAIL_SENDMAIL_PATH', '/usr/sbin/sendmail -bs -i'),
+            'path' => env('MAIL_SENDMAIL_PATH', $wasmerEmailAvailable ? 'sendmail -t -i' : '/usr/sbin/sendmail -bs -i'),
         ],
 
         'log' => [
@@ -111,7 +129,7 @@ return [
     */
 
     'from' => [
-        'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
+        'address' => $fromAddress,
         'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
     ],
 

@@ -327,3 +327,56 @@ test('completed training becomes reportable after secretariat receives the lap',
             ->where('activities.0.training_title', $training->training_title)
             ->where('activities.0.completed', 1));
 });
+
+test('saving a Secretariat review opens Reviewed and immediately notifies HRDC before a plan exists', function () {
+    $employee = makeWorkflowUser('employee', 'EMP-REVIEW-001', 'Operations');
+    $secretariat = makeWorkflowUser('secretariat', 'SEC-REVIEW-001', 'Human Resources');
+    $hrdc = makeWorkflowUser('hrdc', 'HRD-REVIEW-001', 'Human Resources');
+    $application = TrainingApplication::query()->create([
+        'user_id' => $employee->id,
+        'employee_id' => $employee->employee_id,
+        'training_title' => 'Technical Writing Workshop',
+        'training_type' => 'In-house',
+        'status' => 'applied',
+        'secretariat_status' => 'pending',
+    ]);
+
+    $this->actingAs($secretariat)->patch("/secretariat/applications/{$application->id}", [
+        'secretariat_status' => 'processed',
+        'process_remarks' => 'Reviewed and ready for L&D planning.',
+    ])->assertSessionHasNoErrors()->assertRedirect('/secretariat/applications?'.http_build_query([
+        'queue' => 'reviewed', 'application_id' => $application->id,
+    ]));
+    $this->get('/secretariat/applications?queue=reviewed&application_id='.$application->id)
+        ->assertInertia(fn ($page) => $page
+            ->where('initialQueue', 'reviewed')
+            ->where('highlightedApplicationId', $application->id)
+            ->where('applications.0.secretariat_status', 'processed'));
+
+    $this->actingAs($hrdc)->getJson('/api/notifications')->assertOk()->assertJsonFragment([
+        'event' => 'training_application.reviewed_by_secretariat',
+        'url' => "/hrdc/training-applications/{$application->id}",
+    ]);
+    $this->get("/hrdc/training-applications/{$application->id}")->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('HRDC/TrainingApplications/Show')
+            ->where('application.employee_id', $employee->employee_id)
+            ->where('application.plan_id', null));
+    $this->actingAs($employee)->get("/hrdc/training-applications/{$application->id}")->assertForbidden();
+});
+
+test('keeping an application pending does not generate an HRDC reviewed notification', function () {
+    $employee = makeWorkflowUser('employee', 'EMP-REVIEW-002', 'Operations');
+    $secretariat = makeWorkflowUser('secretariat', 'SEC-REVIEW-002', 'Human Resources');
+    $hrdc = makeWorkflowUser('hrdc', 'HRD-REVIEW-002', 'Human Resources');
+    $application = TrainingApplication::query()->create([
+        'user_id' => $employee->id, 'employee_id' => $employee->employee_id,
+        'training_title' => 'Technical Writing Workshop', 'training_type' => 'In-house',
+        'status' => 'applied', 'secretariat_status' => 'pending',
+    ]);
+    $this->actingAs($secretariat)->patch("/secretariat/applications/{$application->id}", [
+        'secretariat_status' => 'pending',
+    ])->assertSessionHasNoErrors();
+    $this->actingAs($hrdc)->getJson('/api/notifications')->assertOk()->assertExactJson([]);
+    $this->get("/hrdc/training-applications/{$application->id}")->assertNotFound();
+});

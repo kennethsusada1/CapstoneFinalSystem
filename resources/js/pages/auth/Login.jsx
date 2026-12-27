@@ -44,8 +44,9 @@ const modeMeta = {
     },
     'activate-verify': {
         title: 'Activate your account',
-        subtitle: 'Enter your employee ID to verify your record.',
-        action: 'Verify employee ID',
+        subtitle:
+            'Use the Employee ID emailed by your administrator as your activation code.',
+        action: 'Verify activation code',
     },
     'activate-complete': {
         title: 'Complete account activation',
@@ -91,10 +92,14 @@ function LoginContent({
         () => localStorage.getItem('theme') === 'dark',
     );
     const loginForm = useForm({ email: '', password: '', remember: false });
-    const verifyForm = useForm({ employee_id: queryEmployeeId });
+    const verifyForm = useForm({
+        employee_id: queryEmployeeId,
+        token: queryToken,
+    });
     const completeForm = useForm({
         token: queryToken,
         email: queryEmail,
+        employee_id: queryEmployeeId,
         name: '',
         address: '',
         office: '',
@@ -307,8 +312,9 @@ function LoginContent({
                         {mode === 'activate-verify' && (
                             <Field
                                 id="employee_id"
-                                label="Employee ID"
-                                autoComplete="off"
+                                label="Activation code (Employee ID)"
+                                hint="Open the activation link from your administrator’s email and enter the Employee ID shown in that message."
+                                autoComplete="one-time-code"
                                 autoCapitalize="none"
                                 spellCheck={false}
                                 required

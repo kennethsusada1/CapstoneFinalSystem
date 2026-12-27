@@ -186,7 +186,7 @@ class NotificationController extends Controller
      */
     private function hrdcNotifications(): Collection
     {
-        return LearningDevelopmentPlan::query()
+        $plans = LearningDevelopmentPlan::query()
             ->with('trainingApplication.user')
             ->where('status', 'submitted')
             ->whereIn('review_status', ['pending', 'under-review'])
@@ -210,6 +210,27 @@ class NotificationController extends Controller
                 );
             })
             ->values();
+
+        $reviewedApplications = TrainingApplication::query()
+            ->with('user')
+            ->where('secretariat_status', 'processed')
+            ->where('status', 'applied')
+            ->whereNotNull('processed_at')
+            ->whereDoesntHave('learningDevelopmentPlan', fn ($query) => $query->where('status', 'submitted'))
+            ->latest('processed_at')
+            ->take(20)
+            ->get()
+            ->map(fn (TrainingApplication $application) => $this->notification(
+                900000 + $application->id,
+                'training_application.reviewed_by_secretariat',
+                'info',
+                'Training Application Reviewed by Secretariat',
+                "Secretariat reviewed {$application->user->name}'s application for {$application->training_title}. The L&D Plan is being prepared for HRDC review.",
+                "/hrdc/training-applications/{$application->id}",
+                $application->processed_at,
+            ));
+
+        return $plans->toBase()->merge($reviewedApplications)->sortByDesc('timestamp')->take(20)->values();
     }
 
     /**

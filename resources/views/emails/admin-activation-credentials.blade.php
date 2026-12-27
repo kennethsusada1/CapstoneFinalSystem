@@ -9,17 +9,24 @@
         </h1>
 
         <p style="margin:0 0 20px;font-size:15px;line-height:1.7;color:#4a5d73;">
-            Use this Employee ID to activate your Smart L&amp;D account.
+            Your administrator created your Smart L&amp;D account. Your Employee ID below is also your activation code.
         </p>
 
         <div style="margin:0 0 20px;padding:16px 18px;background:#f7fbff;border:1px solid #cfe0f2;border-radius:12px;">
             <div style="font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#6b7f95;margin-bottom:6px;">
-                Employee ID
+                Activation code / Employee ID
             </div>
             <div style="font-size:30px;font-weight:800;letter-spacing:0.06em;color:#0f3b68;">
                 {{ $user->employee_id }}
             </div>
         </div>
+
+        <ol style="padding-left:20px;font-size:15px;line-height:1.7;color:#4a5d73;">
+            <li>Open the activation page using the button below.</li>
+            <li>Enter your Employee ID as the activation code.</li>
+            <li>Confirm your details and create your password.</li>
+            <li>Sign in using this email address and your new password.</li>
+        </ol>
 
         <a href="{{ $activationUrl }}" style="display:inline-block;padding:13px 20px;background:#0f5ea8;color:#ffffff;text-decoration:none;border-radius:10px;font-size:15px;font-weight:700;">
             Open Activation Page

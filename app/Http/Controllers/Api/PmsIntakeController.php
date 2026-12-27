@@ -247,7 +247,10 @@ class PmsIntakeController extends Controller
         $newUser->assignRole('employee');
 
         // Build activation URL — same pattern as AdminUserController
-        $activationUrl = url('/activate-account?employee_id='.urlencode((string) ($newUser->employee_id ?? $newUser->email)));
+        $activationUrl = url('/activate-account?'.http_build_query([
+            'employee_id' => $newUser->employee_id ?? $newUser->email,
+            'token' => $activationToken,
+        ]));
 
         $this->sendActivationEmail($newUser, $activationUrl, $activationToken);
 
@@ -267,6 +270,10 @@ class PmsIntakeController extends Controller
     private function sendActivationEmail(User $user, string $activationUrl, string $activationToken): void
     {
         try {
+            if (in_array(config('mail.default'), ['log', 'array'], true) && ! Mail::isFake()) {
+                throw new \RuntimeException('Email delivery is not configured; activation details have not been delivered.');
+            }
+
             Mail::to($user->email)
                 ->send(new AdminActivationCredentialsMail($user, $activationUrl, $activationToken));
 

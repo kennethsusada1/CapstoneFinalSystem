@@ -27,7 +27,10 @@ class AdminUserController extends Controller
 
     protected function activationUrl(User $user): string
     {
-        return url('/activate-account?employee_id='.urlencode((string) $user->employee_id));
+        return url('/activate-account?'.http_build_query([
+            'employee_id' => $user->employee_id,
+            'token' => $user->activation_token,
+        ]));
     }
 
     protected function createUserAccountFromEmployee(EmployeeRecord $employee, string $role, bool $sendActivation = true): User
@@ -35,18 +38,22 @@ class AdminUserController extends Controller
         $temporaryPassword = Str::password(10, true, true, false, false);
         $activationToken = Str::random(48);
 
-        $user = User::query()->updateOrCreate(
-            ['employee_id' => $employee->employee_id],
-            [
-                'name' => trim($employee->first_name.' '.$employee->last_name),
-                'email' => $employee->email,
-                'office' => $employee->office,
-                'password' => Hash::make($temporaryPassword),
-                'activation_sent_at' => null,
-                'activation_token' => $activationToken,
-                'email_verified_at' => null,
-            ],
-        );
+        if ($employee->user()->exists()) {
+            throw ValidationException::withMessages([
+                'employee_id' => 'This employee already has an account. Use Resend activation for a pending account.',
+            ]);
+        }
+
+        $user = User::query()->create([
+            'employee_id' => $employee->employee_id,
+            'name' => trim($employee->first_name.' '.$employee->last_name),
+            'email' => $employee->email,
+            'office' => $employee->office,
+            'password' => Hash::make($temporaryPassword),
+            'activation_sent_at' => null,
+            'activation_token' => $activationToken,
+            'email_verified_at' => null,
+        ]);
 
         $user->syncRoles([$role]);
 
@@ -61,9 +68,15 @@ class AdminUserController extends Controller
 
     protected function sendActivationMail(User $user, string $activationUrl, string $activationToken): void
     {
+        $mailer = (string) config('mail.default');
+        if (in_array($mailer, ['log', 'array'], true) && ! Mail::isFake()) {
+            throw ValidationException::withMessages([
+                'email' => 'Email delivery is not configured. Ask the administrator to enable the email service before sending activation details.',
+            ]);
+        }
+
         try {
-            Mail::mailer('smtp')
-                ->to($user->email)
+            Mail::to($user->email)
                 ->send(new AdminActivationCredentialsMail($user, $activationUrl, $activationToken));
 
             $user->forceFill([
@@ -73,13 +86,13 @@ class AdminUserController extends Controller
             Log::info('Activation email sent successfully.', [
                 'employee_id' => $user->employee_id,
                 'email' => $user->email,
-                'mailer' => 'smtp',
+                'mailer' => $mailer,
             ]);
         } catch (\Throwable $exception) {
             Log::error('Activation email sending failed.', [
                 'employee_id' => $user->employee_id,
                 'email' => $user->email,
-                'mailer' => 'smtp',
+                'mailer' => $mailer,
                 'message' => $exception->getMessage(),
             ]);
 
@@ -157,7 +170,7 @@ class AdminUserController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'role' => ['required', 'string', 'in:'.implode(',', $this->manageableRoles())],
-            'email' => ['required', 'email', 'max:255', 'unique:employee_records,email'],
+            'email' => ['required', 'email', 'max:255', 'unique:employee_records,email', 'unique:users,email'],
             'office' => ['required', 'string', 'max:255'],
         ]);
 
@@ -194,7 +207,15 @@ class AdminUserController extends Controller
 
         $user = $this->createUserAccountFromEmployee($employee, $validated['role'], false);
 
-        return back()->with('success', "Employee and user account added successfully. Use Send to send the activation details to {$user->email}. Employee ID: {$user->employee_id}.");
+        try {
+            $this->sendActivationMail($user, $this->activationUrl($user), $user->activation_token);
+        } catch (ValidationException $exception) {
+            return back()->withErrors([
+                'email' => "The account was created, but its activation email could not be sent. Use Resend activation for {$user->email} in the account list.",
+            ])->with('success', "Account created for {$user->name}. Employee ID: {$user->employee_id}. Email delivery is still pending.");
+        }
+
+        return back()->with('success', "Account created and Employee ID emailed to {$user->email}. Activation code: {$user->employee_id}.");
     }
 
     public function updateRole(Request $request, User $user): RedirectResponse
@@ -216,6 +237,12 @@ class AdminUserController extends Controller
 
     public function resendActivation(Request $request, User $user): RedirectResponse
     {
+        if ($user->email_verified_at !== null && $user->activation_token === null) {
+            return back()->withErrors([
+                'email' => 'This account is already activated. Use password reset if the employee cannot sign in.',
+            ]);
+        }
+
         $hadActivationHistory = filled($user->activation_sent_at);
         $temporaryPassword = Str::password(10, true, true, false, false);
         $activationToken = Str::random(48);
@@ -226,7 +253,7 @@ class AdminUserController extends Controller
             'activation_sent_at' => null,
             'activation_token' => $activationToken,
             'email_verified_at' => null,
-        ])->save();
+        ]);
 
         $activationUrl = $this->activationUrl($user);
 

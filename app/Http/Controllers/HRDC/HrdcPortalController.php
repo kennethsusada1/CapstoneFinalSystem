@@ -5,6 +5,7 @@ namespace App\Http\Controllers\HRDC;
 use App\Http\Controllers\Controller;
 use App\Models\LearningDevelopmentPlan;
 use App\Models\ProposedTrainingProgram;
+use App\Models\TrainingApplication;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\RedirectResponse;
@@ -43,6 +44,34 @@ class HrdcPortalController extends Controller
 
         return Inertia::render('HRDC/LearningDevelopmentPlans/Index', [
             'plans' => $plans->map(fn (LearningDevelopmentPlan $plan) => $this->planRow($plan)),
+        ]);
+    }
+
+    public function applicationShow(TrainingApplication $trainingApplication): Response
+    {
+        abort_unless($trainingApplication->secretariat_status === 'processed', 404);
+        $trainingApplication->loadMissing(['user.employeeRecord', 'learningNeedsAnalysis.reviewer', 'learningDevelopmentPlan']);
+        $entry = $trainingApplication->learningNeedsAnalysis;
+        $plan = $trainingApplication->learningDevelopmentPlan;
+
+        return Inertia::render('HRDC/TrainingApplications/Show', [
+            'application' => [
+                'id' => $trainingApplication->id,
+                'employee_name' => $trainingApplication->user->name,
+                'employee_id' => $trainingApplication->employee_id,
+                'office' => $trainingApplication->office ?: $trainingApplication->user->employeeRecord?->office,
+                'training_title' => $trainingApplication->training_title,
+                'training_type' => $trainingApplication->training_type,
+                'provider' => $trainingApplication->provider,
+                'start_date' => $trainingApplication->start_date?->toDateString(),
+                'end_date' => $trainingApplication->end_date?->toDateString(),
+                'processed_at' => $trainingApplication->processed_at?->toDateTimeString(),
+                'process_remarks' => $trainingApplication->process_remarks,
+                'lna_focus_area' => $entry?->focus_area,
+                'supervisor_remarks' => $entry?->review_remarks,
+                'supervisor_name' => $entry?->reviewer?->name,
+                'plan_id' => $plan?->status === 'submitted' ? $plan->id : null,
+            ],
         ]);
     }
 

@@ -16,21 +16,30 @@ class ActivationController extends Controller
 {
     public function sendId(Request $request): Response
     {
+        $request->merge(['employee_id' => trim((string) $request->input('employee_id', ''))]);
         $validated = $request->validate([
             'employee_id' => ['required', 'string', 'max:255'],
-        ]);
+            'token' => ['required', 'string', 'max:255'],
+        ], ['token.required' => 'Open the activation link in the email from your administrator, then enter your Employee ID as the activation code.']);
 
         $user = User::query()
             ->where('employee_id', $validated['employee_id'])
+            ->where('activation_token', $validated['token'])
+            ->whereNotNull('activation_sent_at')
+            ->whereNull('email_verified_at')
             ->first();
 
         if (! $user || ! $user->activation_token) {
             return back()->withErrors([
-                'employee_id' => 'No pending activation record matched the provided employee ID.',
+                'employee_id' => 'The Employee ID does not match this pending activation. Use the ID and activation link sent by your administrator.',
             ]);
         }
 
-        $target = url('/activate-account/complete').'?token='.urlencode($user->activation_token).'&email='.urlencode($user->email);
+        $target = url('/activate-account/complete').'?'.http_build_query([
+            'token' => $user->activation_token,
+            'email' => $user->email,
+            'employee_id' => $user->employee_id,
+        ]);
 
         if ($request->header('X-Inertia')) {
             $request->session()->flash('status', 'Identity verified. You may now complete account activation.');
@@ -46,6 +55,7 @@ class ActivationController extends Controller
         $validated = $request->validate([
             'token' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255'],
+            'employee_id' => ['required', 'string', 'max:255'],
             'name' => ['required', 'string', 'max:255'],
             'address' => ['required', 'string', 'max:255'],
             'office' => ['required', 'string', 'max:255'],
@@ -55,7 +65,9 @@ class ActivationController extends Controller
 
         $user = User::query()
             ->where('email', $validated['email'])
+            ->where('employee_id', $validated['employee_id'])
             ->where('activation_token', $validated['token'])
+            ->whereNull('email_verified_at')
             ->first();
 
         if (! $user) {
