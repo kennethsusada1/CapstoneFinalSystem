@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Mail\AdminActivationCredentialsMail;
+use App\Models\EmployeeRecord;
 use App\Models\LndTrainee;
 use App\Models\TrainingApplication;
 use App\Models\TrainingReferral;
@@ -234,6 +235,7 @@ class PmsIntakeController extends Controller
 
         /** @var User $newUser */
         $newUser = User::query()->create([
+            'employee_id' => EmployeeRecord::where('email', $emp['email'])->value('employee_id') ?? 'PMS-'.$emp['id'],
             'name' => $emp['name'],
             'email' => $emp['email'],
             'office' => $emp['office_name'] ?? null,
@@ -248,11 +250,11 @@ class PmsIntakeController extends Controller
 
         // Build activation URL — same pattern as AdminUserController
         $activationUrl = url('/activate-account?'.http_build_query([
-            'employee_id' => $newUser->employee_id ?? $newUser->email,
+            'employee_id' => $newUser->employee_id,
             'token' => $activationToken,
         ]));
 
-        $this->sendActivationEmail($newUser, $activationUrl, $activationToken);
+        DB::afterCommit(fn () => $this->sendActivationEmail($newUser, $activationUrl, $activationToken));
 
         Log::info('PmsIntakeController: new user account created.', [
             'user_id' => $newUser->id,

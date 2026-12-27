@@ -164,6 +164,14 @@ test('employee request flows from supervisor to secretariat and hrdc approval', 
     $plan = LearningDevelopmentPlan::query()->sole();
     $program = ProposedTrainingProgram::query()->sole();
 
+    $this->actingAs($secretariat)->patch("/secretariat/applications/{$application->id}", [
+        'secretariat_status' => 'pending',
+    ])->assertSessionHasErrors('secretariat_status');
+    expect($application->fresh()->secretariat_status)->toBe('processed');
+    $this->patch("/secretariat/applications/{$application->id}", [
+        'secretariat_status' => 'processed',
+    ])->assertSessionHas('success', 'Training application saved in Reviewed.');
+
     expect($plan->training_application_id)->toBe($application->id);
     expect($program->title)->toBe($application->training_title);
 

@@ -157,6 +157,14 @@ class SecretariatPortalController extends Controller
         ];
 
         DB::transaction(function () use ($validated, $trainingApplication, &$updates): void {
+            $trainingApplication->refresh();
+            if ($validated['secretariat_status'] === 'pending'
+                && ($trainingApplication->status !== 'applied' || $trainingApplication->learningDevelopmentPlan()->exists())) {
+                throw ValidationException::withMessages([
+                    'secretariat_status' => 'Only applications awaiting approval without an L&D Plan can be marked pending.',
+                ]);
+            }
+
             if ($validated['secretariat_status'] === 'returned') {
                 if ($trainingApplication->status !== 'applied') {
                     throw ValidationException::withMessages([
@@ -271,7 +279,7 @@ class SecretariatPortalController extends Controller
             'queue' => $queue,
             'application_id' => $trainingApplication->id,
         ]))->with('success', $validated['secretariat_status'] === 'processed'
-            ? 'Training application reviewed and moved to Reviewed. HRDC has been notified. Prepare its L&D Plan for the program decision.'
+            ? 'Training application saved in Reviewed.'
             : 'Training application processing status updated.');
     }
 
