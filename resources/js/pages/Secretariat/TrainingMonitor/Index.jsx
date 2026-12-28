@@ -9,7 +9,6 @@ function ActivityUpdateForm({ item, onSaved }) {
         start_date: item.start_date ?? '',
         end_date: item.end_date ?? '',
         progress_percent: String(item.progress_percent ?? 0),
-        is_attended: Boolean(item.is_attended),
     });
 
     return (
@@ -18,9 +17,42 @@ function ActivityUpdateForm({ item, onSaved }) {
             <div className="sec-field"><label>End date</label><input type="date" value={form.data.end_date} onChange={(event) => form.setData('end_date', event.target.value)} />{form.errors.end_date && <span className="sec-error">{form.errors.end_date}</span>}</div>
             <div className="sec-field"><label>Progress (%)</label><input type="number" min="0" max="100" value={form.data.progress_percent} onChange={(event) => form.setData('progress_percent', event.target.value)} />{form.errors.progress_percent && <span className="sec-error">{form.errors.progress_percent}</span>}</div>
             <div className="sec-field"><label>Activity status</label><select value={form.data.activity_status} onChange={(event) => form.setData('activity_status', event.target.value)} disabled={item.status === 'completed'}>{item.status === 'completed' ? <option value="completed">Completed</option> : <><option value="ongoing">Ongoing</option><option value="completed">Completed</option></>}</select>{form.errors.activity_status && <span className="sec-error">{form.errors.activity_status}</span>}</div>
-            <label className="sec-field full" style={{ display: 'flex', alignItems: 'center', gap: '.55rem' }}><input type="checkbox" checked={form.data.is_attended} onChange={(event) => form.setData('is_attended', event.target.checked)} />Attendance confirmed</label>
             <div className="sec-field full"><button className="sec-button" disabled={form.processing}>{form.processing ? 'Saving...' : 'Save activity update'}</button></div>
         </form>
+    );
+}
+
+function DailyAttendanceConfirmation({ item, submission }) {
+    const form = useForm({});
+    return (
+        <div className="sec-item" style={{ marginTop: '.75rem' }}>
+            <div className="sec-row">
+                <div>
+                    <div className="sec-muted">TRAINING DAY · {submission.attendance_date}</div>
+                    <div className="sec-copy" style={{ marginTop: '.25rem' }}>
+                        {submission.confirmed_at
+                            ? `Confirmed ${submission.confirmed_at}`
+                            : `Submitted ${submission.submitted_at || 'recently'} · awaiting confirmation`}
+                    </div>
+                </div>
+                <StatusPill tone={submission.confirmed_at ? 'success' : 'warning'}>
+                    {submission.confirmed_at ? 'Confirmed' : 'Needs confirmation'}
+                </StatusPill>
+            </div>
+            <a href={submission.proof_url} target="_blank" rel="noreferrer" style={{ display: 'inline-block', marginTop: '.65rem' }}><img src={submission.proof_url} alt={`Attendance proof for ${item.employee_name} on ${submission.attendance_date}`} style={{ display: 'block', maxWidth: 260, maxHeight: 220, objectFit: 'contain', borderRadius: 8 }} /><span className="sec-link">Open full proof photo</span></a>
+            {!submission.confirmed_at && <form onSubmit={(event) => { event.preventDefault(); form.patch(`/secretariat/training-monitor/attendance/${submission.id}/confirm`, { preserveScroll: true }); }} style={{ marginTop: '.65rem' }}><button className="sec-button" disabled={form.processing}>{form.processing ? 'Confirming...' : `Confirm attendance for ${submission.attendance_date}`}</button></form>}
+        </div>
+    );
+}
+
+function AttendanceConfirmation({ item }) {
+    const entries = item.attendance_submissions ?? [];
+    const confirmedCount = entries.filter((entry) => entry.confirmed_at).length;
+    return (
+        <div className="sec-item" style={{ marginTop: '.75rem' }}>
+            <div className="sec-row"><div><div className="sec-muted">DAILY ATTENDANCE CONFIRMATION</div><div className="sec-copy" style={{ marginTop: '.25rem' }}>{confirmedCount} of {entries.length} submitted training day(s) confirmed</div></div><StatusPill tone={item.is_attended ? 'success' : entries.length ? 'warning' : 'info'}>{item.is_attended ? 'All days confirmed' : entries.length ? 'Review daily proof' : 'Awaiting daily proof'}</StatusPill></div>
+            {entries.length === 0 ? <p className="sec-muted" style={{ marginTop: '.5rem' }}>No daily attendance proof has been submitted yet.</p> : entries.map((submission) => <DailyAttendanceConfirmation key={submission.id} item={item} submission={submission} />)}
+        </div>
     );
 }
 
@@ -54,9 +86,10 @@ export default function Index({ activities, programs }) {
                                 </div>
                                 <div className="sec-grid-3" style={{ marginTop: '.75rem' }}>
                                     <div><div className="sec-muted">SCHEDULE</div><div className="sec-copy">{item.start_date || 'To be scheduled'}{item.end_date ? ` to ${item.end_date}` : ''}</div><div className="sec-muted">{item.delivery_mode || 'Mode TBA'}{item.venue ? ` · ${item.venue}` : ''}</div></div>
-                                    <div><div className="sec-muted">ATTENDANCE</div><div className="sec-copy">{item.is_attended ? 'Confirmed' : 'Not confirmed'}</div></div>
+                                    <div><div className="sec-muted">ATTENDANCE</div><div className="sec-copy">{(item.attendance_submissions ?? []).filter((entry) => entry.confirmed_at).length} / {(item.attendance_submissions ?? []).length} days confirmed</div></div>
                                     <div><div className="sec-muted">PROGRESS</div><div className="sec-row"><strong>{item.progress_percent}%</strong><button type="button" className="sec-button" onClick={() => setEditing(editing === item.id ? null : item.id)} style={{ padding: '.4rem .65rem' }}>{editing === item.id ? 'Close' : 'Update'}</button></div><div className="sec-progress" style={{ marginTop: '.35rem' }}><span style={{ width: `${item.progress_percent}%` }} /></div></div>
                                 </div>
+                                <AttendanceConfirmation item={item} onSaved={() => setEditing(null)} />
                                 {editing === item.id && <ActivityUpdateForm item={item} onSaved={() => setEditing(null)} />}
                             </article>)}
                         </div>

@@ -478,6 +478,7 @@ export default function Index({
                                                     : ''}
                                             </div>
                                         </div>
+                                        {item.request_details && <div className="sec-item" style={{ marginTop: '.7rem' }}><div className="sec-muted">INVITATIONAL TRAINING REQUEST</div><dl className="sec-copy">{Object.entries(item.request_details).filter(([, value]) => value !== null && value !== '').map(([key, value]) => <div key={key} style={{ marginTop: '.45rem' }}><dt className="sec-muted">{key.replaceAll('_', ' ').toUpperCase()}</dt><dd>{Array.isArray(value) ? value.join(', ') : String(value)}</dd></div>)}</dl></div>}
                                         <ProcessForm
                                             application={item}
                                             programs={programs}

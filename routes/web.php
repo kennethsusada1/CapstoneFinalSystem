@@ -114,6 +114,8 @@ Route::middleware('auth')->prefix('api/notifications')->group(function () {
     Route::post('/read-all', [NotificationController::class, 'markAllRead']);
 });
 
+Route::middleware('auth')->get('/training-attendance/proof/{trainingAttendanceSubmission}', [EmployeeLearningController::class, 'attendanceProof']);
+
 Route::middleware(['auth', 'audit', 'role:system-admin'])->prefix('admin')->group(function () {
     Route::get('/', AdminDashboardController::class);
     Route::get('/audit-logs', [AdminAuditLogController::class, 'index']);
@@ -149,6 +151,7 @@ Route::middleware(['auth', 'audit', 'role:secretariat'])->prefix('secretariat')-
     Route::post('/ld-plans', [SecretariatPortalController::class, 'storeLdPlan']);
     Route::get('/training-monitor', [SecretariatPortalController::class, 'trainingMonitor']);
     Route::patch('/training-monitor/{trainingApplication}', [SecretariatPortalController::class, 'updateTrainingMonitor']);
+    Route::patch('/training-monitor/attendance/{trainingAttendanceSubmission}/confirm', [SecretariatPortalController::class, 'confirmTrainingAttendance']);
     Route::get('/lap-submissions', [SecretariatPortalController::class, 'lapSubmissions']);
     Route::patch('/lap-submissions/{learningActionPlan}', [SecretariatPortalController::class, 'processLap']);
     Route::get('/reports', [SecretariatPortalController::class, 'reports']);
@@ -195,6 +198,9 @@ Route::middleware(['auth', 'audit', 'employee.access', 'trainee.only'])->prefix(
     Route::get('/recommendations', [EmployeeLearningController::class, 'trainings']);
     Route::get('/training-applications', [EmployeeLearningController::class, 'applications']);
     Route::post('/training-applications', [EmployeeLearningController::class, 'storeTraining']);
+    Route::post('/training-applications/invitational', [EmployeeLearningController::class, 'storeInvitationalTraining']);
+    Route::get('/training-attendance', [EmployeeLearningController::class, 'trainingAttendance']);
+    Route::post('/training-applications/{trainingApplication}/attendance-proof', [EmployeeLearningController::class, 'submitTrainingAttendance']);
     Route::redirect('/my-trainings', '/employee/training-applications');
     Route::get('/training-applications/{trainingApplication}', [EmployeeLearningController::class, 'showApplication']);
     Route::redirect('/my-idp', '/employee/learning-needs-analysis');

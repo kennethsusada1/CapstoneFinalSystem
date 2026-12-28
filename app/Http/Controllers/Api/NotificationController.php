@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\LearningDevelopmentPlan;
 use App\Models\LearningNeedsAnalysis;
 use App\Models\TrainingApplication;
+use App\Models\TrainingAttendanceSubmission;
 use App\Models\User;
 use App\Services\EmployeeTrainingRecommendations;
 use Illuminate\Http\JsonResponse;
@@ -158,6 +159,22 @@ class NotificationController extends Controller
                 $application->created_at,
             ));
 
+        $attendanceProofs = TrainingAttendanceSubmission::query()
+            ->with('trainingApplication.user')
+            ->whereNull('confirmed_at')
+            ->latest('submitted_at')
+            ->take(20)
+            ->get()
+            ->map(fn (TrainingAttendanceSubmission $submission) => $this->notification(
+                2000000 + $submission->id,
+                'training_attendance.proof_submitted',
+                'warning',
+                'Daily Attendance Proof Submitted',
+                "{$submission->trainingApplication->user->name} submitted proof for {$submission->trainingApplication->training_title} on {$submission->attendance_date->toDateString()}.",
+                '/secretariat/training-monitor',
+                $submission->submitted_at,
+            ));
+
         $planning = $applications
             ->where('secretariat_status', 'processed')
             ->where('status', 'applied')
@@ -175,6 +192,7 @@ class NotificationController extends Controller
 
         return $reviewedAssessments
             ->merge($pending)
+            ->merge($attendanceProofs)
             ->merge($planning)
             ->sortByDesc('timestamp')
             ->take(20)
@@ -270,7 +288,7 @@ class NotificationController extends Controller
         }
 
         $applications = TrainingApplication::query()
-            ->with('learningDevelopmentPlan')
+            ->with(['learningDevelopmentPlan', 'attendanceSubmissions'])
             ->where('user_id', $employee->id)
             ->latest()
             ->get();
@@ -342,6 +360,21 @@ class NotificationController extends Controller
                 "/employee/training-applications/{$application->id}",
                 $application->updated_at,
             ));
+
+            $application->attendanceSubmissions->each(function (TrainingAttendanceSubmission $submission) use ($notifications, $application) {
+                $confirmed = $submission->confirmed_at !== null;
+                $notifications->push($this->notification(
+                    ($confirmed ? 3000000 : 2500000) + $submission->id,
+                    $confirmed ? 'training_attendance.confirmed' : 'training_attendance.proof_received',
+                    $confirmed ? 'success' : 'info',
+                    $confirmed ? 'Daily Attendance Approved' : 'Daily Attendance Proof Received',
+                    $confirmed
+                        ? "Secretariat approved your attendance on {$submission->attendance_date->toDateString()} for {$application->training_title}."
+                        : "Your attendance proof for {$submission->attendance_date->toDateString()} is waiting for Secretariat confirmation.",
+                    '/employee/training-attendance',
+                    $submission->confirmed_at ?? $submission->submitted_at,
+                ));
+            });
         });
 
         return $notifications->sortByDesc('timestamp')->take(20)->values();

@@ -7,6 +7,7 @@ use App\Models\LearningActionPlan;
 use App\Models\LearningDevelopmentPlan;
 use App\Models\ProposedTrainingProgram;
 use App\Models\TrainingApplication;
+use App\Models\TrainingAttendanceSubmission;
 use App\Models\TrainingProgram;
 use App\Models\TrainingReferral;
 use App\Models\User;
@@ -15,6 +16,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -350,7 +352,7 @@ class SecretariatPortalController extends Controller
     public function trainingMonitor(): Response
     {
         $applications = TrainingApplication::query()
-            ->with('user')
+            ->with(['user', 'attendanceSubmissions'])
             ->whereIn('status', ['ongoing', 'completed'])
             ->latest()
             ->get();
@@ -373,7 +375,6 @@ class SecretariatPortalController extends Controller
                 ? ['nullable', 'date', 'after_or_equal:start_date']
                 : ['nullable', 'date'],
             'progress_percent' => ['required', 'integer', 'between:0,100'],
-            'is_attended' => ['required', 'boolean'],
         ]);
 
         if ($trainingApplication->status === 'completed' && $validated['activity_status'] === 'ongoing') {
@@ -386,7 +387,6 @@ class SecretariatPortalController extends Controller
             'start_date' => $validated['start_date'] ?? null,
             'end_date' => $validated['end_date'] ?? null,
             'progress_percent' => $completed ? 100 : $validated['progress_percent'],
-            'is_attended' => $completed || $validated['is_attended'],
             'completed_on' => $completed ? ($trainingApplication->completed_on ?? now()->toDateString()) : null,
         ]);
 
@@ -404,6 +404,43 @@ class SecretariatPortalController extends Controller
         }
 
         return back()->with('success', 'Training schedule and completion status updated.');
+    }
+
+    public function confirmTrainingAttendance(Request $request, TrainingAttendanceSubmission $trainingAttendanceSubmission): RedirectResponse
+    {
+        $trainingAttendanceSubmission->loadMissing('trainingApplication');
+        $trainingApplication = $trainingAttendanceSubmission->trainingApplication;
+        abort_unless(in_array($trainingApplication->status, ['ongoing', 'completed'], true), 404);
+
+        if ($trainingAttendanceSubmission->confirmed_at) {
+            return back()->with('success', 'Attendance for this date was already confirmed.');
+        }
+
+        $trainingAttendanceSubmission->update([
+            'confirmed_by' => $request->user()->id,
+            'confirmed_at' => now(),
+        ]);
+
+        $expectedDays = 0;
+        if (is_numeric($trainingApplication->request_details['number_of_days'] ?? null)
+            && (int) $trainingApplication->request_details['number_of_days'] > 0) {
+            $expectedDays = (int) $trainingApplication->request_details['number_of_days'];
+        } elseif ($trainingApplication->start_date && $trainingApplication->end_date) {
+            $expectedDays = Carbon::parse($trainingApplication->start_date)
+                ->diffInDays(Carbon::parse($trainingApplication->end_date)) + 1;
+        }
+
+        $confirmedDays = $trainingApplication->attendanceSubmissions()->whereNotNull('confirmed_at')->count();
+        $allDaysConfirmed = $expectedDays > 0
+            ? $confirmedDays >= $expectedDays
+            : $trainingApplication->status === 'completed' && $confirmedDays > 0;
+        $trainingApplication->update([
+            'is_attended' => $allDaysConfirmed,
+            'attendance_confirmed_by' => $allDaysConfirmed ? $request->user()->id : null,
+            'attendance_confirmed_at' => $allDaysConfirmed ? now() : null,
+        ]);
+
+        return back()->with('success', "Attendance confirmed for {$trainingApplication->user->name} on {$trainingAttendanceSubmission->attendance_date->toDateString()}.");
     }
 
     public function lapSubmissions(): Response
@@ -656,12 +693,23 @@ class SecretariatPortalController extends Controller
             'status' => $application->status,
             'secretariat_status' => $application->secretariat_status,
             'is_attended' => $application->is_attended,
+            'attendance_confirmed_at' => $application->attendance_confirmed_at?->toDateTimeString(),
+            'attendance_submissions' => $application->relationLoaded('attendanceSubmissions')
+                ? $application->attendanceSubmissions->sortBy('attendance_date')->map(fn (TrainingAttendanceSubmission $submission) => [
+                    'id' => $submission->id,
+                    'attendance_date' => $submission->attendance_date->toDateString(),
+                    'submitted_at' => $submission->submitted_at?->toDateTimeString(),
+                    'confirmed_at' => $submission->confirmed_at?->toDateTimeString(),
+                    'proof_url' => "/training-attendance/proof/{$submission->id}",
+                ])->values()
+                : collect(),
             'process_remarks' => $application->process_remarks,
             'processed_at' => $application->processed_at?->toDateTimeString(),
             'lna_focus_area' => $application->learningNeedsAnalysis?->focus_area,
             'lna_priority_level' => $application->learningNeedsAnalysis?->priority_level,
             'supervisor_remarks' => $application->learningNeedsAnalysis?->review_remarks,
             'supervisor_reviewed_by' => $application->learningNeedsAnalysis?->reviewer?->name,
+            'request_details' => $application->request_details,
             'has_ld_plan' => $application->learningDevelopmentPlan !== null,
         ];
     }

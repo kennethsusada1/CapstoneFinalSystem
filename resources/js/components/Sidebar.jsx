@@ -120,6 +120,10 @@ const linkSets = {
             group: 'Training and records',
         },
         {
+            href: '/employee/training-attendance',
+            label: 'Training Attendance',
+        },
+        {
             href: '/employee/learning-action-plan',
             label: 'Learning Action Plan',
         },

@@ -70,6 +70,7 @@ class HrdcPortalController extends Controller
                 'lna_focus_area' => $entry?->focus_area,
                 'supervisor_remarks' => $entry?->review_remarks,
                 'supervisor_name' => $entry?->reviewer?->name,
+                'request_details' => $trainingApplication->request_details,
                 'plan_id' => $plan?->status === 'submitted' ? $plan->id : null,
             ],
         ]);

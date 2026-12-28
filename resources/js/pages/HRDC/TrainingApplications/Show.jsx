@@ -78,6 +78,7 @@ export default function Show({ application }) {
                         </dl>
                     </Panel>
                 </section>
+                {application.request_details && <Panel title="Invitational request details" subtitle="Employee's submitted training request"><dl className="hr-copy">{Object.entries(application.request_details).filter(([, value]) => value !== null && value !== '').map(([key, value]) => <div key={key} style={{ marginTop: '.5rem' }}><dt>{key.replaceAll('_', ' ').toUpperCase()}</dt><dd>{Array.isArray(value) ? value.join(', ') : String(value)}</dd></div>)}</dl></Panel>}
             </div>
         </AppLayout>
     );

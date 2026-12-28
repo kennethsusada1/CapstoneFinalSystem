@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\LearningActionPlan;
 use App\Models\LearningNeedsAnalysis;
 use App\Models\TrainingApplication;
+use App\Models\TrainingAttendanceSubmission;
 use App\Models\TrainingProgram;
 use App\Models\User;
 use App\Rules\CompetencyRating;
@@ -14,7 +15,9 @@ use App\Services\EmployeeTrainingRecommendations;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -161,6 +164,13 @@ class EmployeeLearningController extends Controller
         $availableRecommendations = $recommendations->where('has_application', false)->values();
 
         return Inertia::render('Employee/TrainingApplications/Index', [
+            'employeeProfile' => [
+                'name' => $user->name,
+                'employee_id' => $user->employee_id,
+                'office' => $user->office ?: $user->employeeRecord?->office,
+                'position' => $user->employeeRecord?->position,
+                'education_level' => $user->employeeRecord?->education_level,
+            ],
             'trainings' => $trainings
                 ->map(fn (TrainingApplication $item) => [
                     'id' => $item->id,
@@ -176,6 +186,7 @@ class EmployeeLearningController extends Controller
                     'status' => $item->status,
                     'secretariat_status' => $item->secretariat_status,
                     'is_attended' => $item->is_attended,
+                    'request_details' => $item->request_details,
                 ]),
             'recommendations' => $availableRecommendations,
             'selectedLnaId' => $availableRecommendations->contains('lna_id', $request->integer('lna_id'))
@@ -186,6 +197,7 @@ class EmployeeLearningController extends Controller
     public function showApplication(Request $request, TrainingApplication $trainingApplication): Response
     {
         abort_unless($trainingApplication->user_id === $request->user()->id, 404);
+        $trainingApplication->loadMissing('attendanceSubmissions');
 
         return Inertia::render('Employee/MyTrainings/Show', [
             'training' => [
@@ -204,7 +216,15 @@ class EmployeeLearningController extends Controller
                 'process_remarks' => $trainingApplication->process_remarks,
                 'processed_at' => $trainingApplication->processed_at?->toDateTimeString(),
                 'is_attended' => $trainingApplication->is_attended,
+                'attendance_confirmed_at' => $trainingApplication->attendance_confirmed_at?->toDateTimeString(),
+                'attendance_submissions' => $trainingApplication->attendanceSubmissions->sortBy('attendance_date')->map(fn (TrainingAttendanceSubmission $submission) => [
+                    'id' => $submission->id,
+                    'attendance_date' => $submission->attendance_date->toDateString(),
+                    'confirmed_at' => $submission->confirmed_at?->toDateTimeString(),
+                    'proof_url' => "/training-attendance/proof/{$submission->id}",
+                ])->values(),
                 'completed_on' => $trainingApplication->completed_on?->toDateString(),
+                'request_details' => $trainingApplication->request_details,
             ],
         ]);
     }
@@ -282,6 +302,177 @@ class EmployeeLearningController extends Controller
         return back()->with('success', $resubmitted
             ? 'Returned training application resubmitted to the Secretariat.'
             : 'Training application submitted to the Secretariat for processing.');
+    }
+
+    public function storeInvitationalTraining(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'training_application_id' => ['nullable', 'integer'],
+            'position_title' => ['nullable', 'string', 'max:255'],
+            'designation' => ['nullable', 'string', 'max:255'],
+            'educational_background' => ['nullable', 'string', 'max:255'],
+            'current_function' => ['required', 'string', 'max:5000'],
+            'training_title' => ['required', 'string', 'max:255'],
+            'venue' => ['required', 'string', 'max:255'],
+            'start_date' => ['required', 'date'],
+            'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
+            'provider' => ['required', 'string', 'max:255'],
+            'training_relevance' => ['required', 'string', 'max:5000'],
+            'recent_training_title' => ['nullable', 'string', 'max:255'],
+            'recent_training_date_venue' => ['nullable', 'string', 'max:255'],
+            'lap_submission_date' => ['nullable', 'date'],
+            'lap_implementation_timeline' => ['nullable', 'string', 'max:255'],
+            'request_purpose' => ['required', 'array', 'min:1'],
+            'request_purpose.*' => ['in:rlcd_compliance,licensing_accreditation,cpd,official_time,others'],
+            'request_purpose_other' => ['nullable', 'string', 'max:500'],
+            'registration_fee' => ['nullable', 'numeric', 'min:0'],
+            'registration_details' => ['nullable', 'string', 'max:1000'],
+            'transportation_cost' => ['nullable', 'numeric', 'min:0'],
+            'transportation_mode' => ['nullable', 'string', 'max:255'],
+            'accommodation_cost' => ['nullable', 'numeric', 'min:0'],
+            'number_of_days' => ['nullable', 'integer', 'min:0'],
+            'food_cost' => ['nullable', 'numeric', 'min:0'],
+            'number_of_meals' => ['nullable', 'integer', 'min:0'],
+            'materials_cost' => ['nullable', 'numeric', 'min:0'],
+            'cost_details' => ['nullable', 'string', 'max:2000'],
+            'total_cost' => ['nullable', 'numeric', 'min:0'],
+        ]);
+
+        $user = $request->user();
+        $user->loadMissing('employeeRecord');
+        $requestDetails = $validated;
+        unset($requestDetails['training_application_id']);
+        $applicationFields = [
+            'user_id' => $user->id,
+            'employee_id' => $user->employee_id,
+            'training_title' => $validated['training_title'],
+            'training_type' => 'Invitational',
+            'provider' => $validated['provider'],
+            'venue' => $validated['venue'],
+            'office' => $user->office ?: $user->employeeRecord?->office,
+            'start_date' => $validated['start_date'],
+            'end_date' => $validated['end_date'] ?? $validated['start_date'],
+            'progress_percent' => 0,
+            'status' => 'applied',
+            'secretariat_status' => 'pending',
+            'request_details' => $requestDetails + [
+                'employee_name' => $user->name,
+                'department_office' => $user->office ?: $user->employeeRecord?->office,
+                'division' => null,
+            ],
+        ];
+
+        if (filled($validated['training_application_id'] ?? null)) {
+            $application = TrainingApplication::query()
+                ->whereKey($validated['training_application_id'])
+                ->where('user_id', $user->id)
+                ->where('training_type', 'Invitational')
+                ->where('secretariat_status', 'returned')
+                ->firstOrFail();
+
+            if ($application->learningDevelopmentPlan()->exists()) {
+                throw ValidationException::withMessages([
+                    'training_application_id' => 'This application already has an L&D Plan and cannot be resubmitted.',
+                ]);
+            }
+
+            $application->update([
+                ...$applicationFields,
+                'status' => 'applied',
+                'secretariat_status' => 'pending',
+                'process_remarks' => null,
+                'processed_by' => null,
+                'processed_at' => null,
+            ]);
+        } else {
+            TrainingApplication::query()->create($applicationFields);
+        }
+
+        return back()->with('success', filled($validated['training_application_id'] ?? null)
+            ? 'Returned invitational training request resubmitted to the Secretariat.'
+            : 'Invitational training request submitted to the Secretariat.');
+    }
+
+    public function trainingAttendance(Request $request): Response
+    {
+        $applications = TrainingApplication::query()
+            ->where('user_id', $request->user()->id)
+            ->whereIn('status', ['ongoing', 'completed'])
+            ->with('attendanceSubmissions')
+            ->latest()
+            ->get();
+
+        return Inertia::render('Employee/TrainingAttendance/Index', [
+            'trainings' => $applications->map(fn (TrainingApplication $application) => [
+                'id' => $application->id,
+                'training_title' => $application->training_title,
+                'training_type' => $application->training_type,
+                'provider' => $application->provider,
+                'venue' => $application->venue,
+                'start_date' => $application->start_date?->toDateString(),
+                'end_date' => $application->end_date?->toDateString(),
+                'status' => $application->status,
+                'attendance_submissions' => $application->attendanceSubmissions
+                    ->sortBy('attendance_date')
+                    ->map(fn (TrainingAttendanceSubmission $submission) => [
+                        'id' => $submission->id,
+                        'attendance_date' => $submission->attendance_date->toDateString(),
+                        'submitted_at' => $submission->submitted_at?->toDateTimeString(),
+                        'confirmed_at' => $submission->confirmed_at?->toDateTimeString(),
+                        'proof_url' => "/training-attendance/proof/{$submission->id}",
+                    ])->values(),
+            ])->values(),
+        ]);
+    }
+
+    public function submitTrainingAttendance(Request $request, TrainingApplication $trainingApplication): RedirectResponse
+    {
+        abort_unless($trainingApplication->user_id === $request->user()->id, 404);
+        abort_unless(in_array($trainingApplication->status, ['ongoing', 'completed'], true), 404);
+
+        $validated = $request->validate([
+            'attendance_date' => ['required', 'date', 'before_or_equal:today'],
+            'proof' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
+        ]);
+
+        $attendanceDate = Carbon::parse($validated['attendance_date'])->toDateString();
+        if ($trainingApplication->start_date && $attendanceDate < $trainingApplication->start_date->toDateString()) {
+            return back()->withErrors(['attendance_date' => 'The proof date must be on or after this training start date.']);
+        }
+        if ($trainingApplication->end_date && $attendanceDate > $trainingApplication->end_date->toDateString()) {
+            return back()->withErrors(['attendance_date' => 'The proof date must be on or before this training end date.']);
+        }
+
+        $submission = $trainingApplication->attendanceSubmissions()
+            ->whereDate('attendance_date', $attendanceDate)
+            ->first();
+        if ($submission?->confirmed_at) {
+            return back()->withErrors(['attendance_date' => 'Secretariat already confirmed attendance for this date.']);
+        }
+
+        $path = $validated['proof']->store('training-attendance', 'local');
+        $oldPath = $submission?->proof_path;
+        $trainingApplication->attendanceSubmissions()->updateOrCreate(
+            ['attendance_date' => $attendanceDate],
+            ['proof_path' => $path, 'submitted_at' => now(), 'confirmed_by' => null, 'confirmed_at' => null],
+        );
+        if ($oldPath) {
+            Storage::disk('local')->delete($oldPath);
+        }
+
+        return back()->with('success', "Attendance proof for {$attendanceDate} submitted to the Secretariat.");
+    }
+
+    public function attendanceProof(Request $request, TrainingAttendanceSubmission $trainingAttendanceSubmission)
+    {
+        abort_unless(
+            $trainingAttendanceSubmission->trainingApplication()->where('user_id', $request->user()->id)->exists()
+                || $request->user()->hasRole('secretariat'),
+            404,
+        );
+        abort_unless($trainingAttendanceSubmission->proof_path, 404);
+
+        return Storage::disk('local')->response($trainingAttendanceSubmission->proof_path);
     }
 
     public function learningNeedsAnalysis(Request $request): Response
